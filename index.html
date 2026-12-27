@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <title>F1 Racing 2.0</title>
+    <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+    <div id="game"></div>
+    <div id="hud">
+        <div id="brand" class="panel">⚡ F1 RACING 2.0 · OPEN WORLD</div>
+        <div id="stats">
+            <div class="panel stat"><small>Velocidad</small><strong><span id="speed">0</span><small style="display:inline"> km/h</small></strong></div>
+            <div class="panel stat"><small>Marcha</small><strong id="gear">1</strong></div>
+            <div class="panel stat"><small>Distancia</small><strong id="distance">0.0</strong><small style="display:inline"> km</small></div>
+            <div class="panel stat"><small>Tiempo</small><strong id="clock">12:00</strong></div>
+        </div>
+        <div id="perf" class="panel" aria-live="polite">
+            <span id="qualityLabel">AUTO</span> · <strong><span id="fps">--</span> FPS</strong>
+            · <span id="frameTime">-- ms</span> · <span id="inputLatency">-- ms</span>
+        </div>
+        <div id="centerMsg"></div>
+        <button id="cameraBtn" class="panel" type="button">CAM: PERSECUCIÓN</button>
+        <div id="impactFlash" aria-hidden="true"></div>
+        <div id="help" class="panel">
+            W / ↑ acelerar · S / ↓ frenar/reversa<br />A D / ← → dirección · ESPACIO freno de mano<br />
+            C cambiar cámara · N día/noche · R recolocar · ESC garaje
+        </div>
+        <canvas id="minimap" width="300" height="220"></canvas>
+        <div id="touch">
+            <button class="ctrl" data-key="ArrowLeft">◀</button><button class="ctrl" data-key="Space">◆</button>
+            <button class="ctrl" data-key="ArrowRight">▶</button><button class="ctrl" data-key="ArrowUp">▲</button>
+        </div>
+    </div>
+
+    <div id="menu">
+        <div class="card">
+            <h1>F1<br />RACING 2.0</h1>
+            <p class="sub">Compite en un óvalo de velocidad estilo NASCAR, con rectas largas, curvas peraltadas,
+                boxes y gradas. Ajusta el coche, reta a rivales y elige clima y hora.</p>
+            <div class="grid">
+                <div><label>PISTA</label><select id="trackSelect"><option value="urban-sprint">Urban Sprint · rápida</option><option value="mountain-pass">Mountain Pass · montaña</option><option value="technical-hairpins">Technical Hairpins · técnica</option></select></div>
+                <div><label>VEHÍCULO</label><select id="carSelect">
+                    <option value="sport">Kukis GT · Deportivo</option><option value="rally">Rally X · Todoterreno</option>
+                    <option value="classic">Retro 68 · Clásico</option>
+                </select></div>
+                <div><label>CLIMA</label><select id="weather"><option value="sun">Soleado</option><option value="rain">Lluvia</option></select></div>
+                <div><label>HORA</label><select id="timeMode"><option value="day">Día</option><option value="sunset" selected>Atardecer</option><option value="night">Noche</option></select></div>
+                <div><label>DIFICULTAD</label><select id="difficulty"><option value="easy">Paseo / fácil</option><option value="normal" selected>Normal</option><option value="hard">Rivales rápidos</option></select></div>
+                <div><label>CALIDAD GRÁFICA</label><select id="quality">
+                    <option value="auto" selected>Automática</option><option value="low">Baja · máxima fluidez</option>
+                    <option value="medium">Media · equilibrada</option><option value="high">Alta · más detalle</option>
+                </select><p class="quality-note">AUTO ajusta adornos y partículas antes de afectar a los controles.</p></div>
+            </div>
+            <div id="trackInfo">Urban Sprint · Circuito urbano rápido.</div>
+            <div id="garageInfo">Deportivo equilibrado · aceleración y velocidad punta.</div>
+            <div class="row"><button class="secondary" id="prevCar">◀ Vehículo</button><button class="secondary" id="nextCar">Vehículo ▶</button>
+                <button class="secondary" id="soundBtn">🔊 Sonido: activado</button></div>
+            <p class="sub">Consejo: mantén la trazada en las curvas peraltadas y aprovecha el rebufo de los rivales en las rectas.
+                La línea amarilla marca el límite interior del óvalo.</p>
+            <button class="primary" id="start">ARRANCAR MOTOR</button>
+        </div>
+    </div>
+
+    <div id="cockpitFrame" aria-hidden="true">
+        <div class="cockpit-halo"></div>
+        <div class="cockpit-mirror cockpit-mirror-left"></div><div class="cockpit-mirror cockpit-mirror-right"></div>
+        <div class="cockpit-dash"></div>
+        <div class="cockpit-display"><span class="cockpit-gear" id="cockpitGear">1</span><span><b id="cockpitSpeed">0</b><small> KM/H</small></span><span><b id="cockpitRpm">900</b><small> RPM</small></span></div>
+    </div>
+
+    <div id="raceOver"><div class="card"><h2>¡CARRERA<br />PERDIDA!</h2>
+        <p class="sub">Impacto contra el muro. El coche quedó destrozado y fuera de carrera.</p>
+        <button class="primary" id="retry">VOLVER A CORRER</button><div class="row"><button class="secondary" id="backToGarage">VOLVER AL GARAJE</button></div>
+    </div></div>
+    <div id="toast"></div>
+    <script type="module" src="./src/main.js"></script>
+</body>
+
+</html>

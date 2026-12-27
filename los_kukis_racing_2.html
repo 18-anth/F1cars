@@ -7,9 +7,11 @@
     <title>F1 Racing 2.0</title>
     <style>
         :root {
-            --cyan: #29d5ff;
-            --glass: rgba(5, 18, 31, 0.78);
-            --line: rgba(255, 255, 255, 0.2);
+            --cyan: #36e0ff;
+            --cyan-strong: #00bfe9;
+            --amber: #ffd45a;
+            --glass: rgba(5, 17, 29, 0.86);
+            --line: rgba(210, 244, 255, 0.34);
         }
 
         * {
@@ -52,7 +54,7 @@
             border-radius: 13px;
             padding: 9px 13px;
             backdrop-filter: blur(10px);
-            box-shadow: 0 8px 28px #0005;
+            box-shadow: 0 8px 28px #0007, inset 0 1px 0 #ffffff18;
         }
 
         #brand {
@@ -75,7 +77,7 @@
 
         .stat small {
             display: block;
-            color: #a9c8d8;
+            color: #c2e3ef;
             font-size: 9px;
             letter-spacing: 0.12em;
             text-transform: uppercase;
@@ -83,6 +85,23 @@
 
         .stat strong {
             font-size: 21px;
+            font-variant-numeric: tabular-nums;
+            color: #f8fdff;
+        }
+
+        #perf {
+            position: absolute;
+            right: 14px;
+            top: 82px;
+            padding: 6px 9px;
+            color: #bfe5f2;
+            font-size: 10px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        #perf strong {
+            color: var(--cyan);
             font-variant-numeric: tabular-nums;
         }
 
@@ -167,7 +186,7 @@
         }
 
         .sub {
-            color: #b8d0df;
+            color: #c9e2ec;
             font-size: 13px;
             line-height: 1.5;
         }
@@ -181,7 +200,7 @@
 
         label {
             font-size: 11px;
-            color: #9db9ca;
+            color: #b9d7e3;
             display: block;
             margin-bottom: 5px;
         }
@@ -205,7 +224,7 @@
             border: 0;
             border-radius: 12px;
             padding: 14px;
-            background: linear-gradient(90deg, #16b9ec, #67e2ff);
+            background: linear-gradient(90deg, #00aeda, #63eaff);
             color: #001521;
             font-weight: 1000;
             letter-spacing: 0.08em;
@@ -219,6 +238,21 @@
             border-radius: 10px;
             padding: 10px 12px;
             cursor: pointer;
+        }
+
+        .quality-note {
+            margin: 6px 0 0;
+            color: #a9cad7;
+            font-size: 11px;
+        }
+
+        body[data-quality="low"] .panel {
+            backdrop-filter: none;
+            box-shadow: 0 5px 15px #0007;
+        }
+
+        body[data-quality="low"] #menu {
+            background: #061521ee;
         }
 
         #raceOver {
@@ -297,6 +331,11 @@
                 bottom: 115px;
             }
 
+            #perf {
+                top: 120px;
+                right: 12px;
+            }
+
             #minimap {
                 width: 105px;
                 height: 85px;
@@ -328,6 +367,10 @@
             <div class="panel stat">
                 <small>Tiempo</small><strong id="clock">12:00</strong>
             </div>
+        </div>
+        <div id="perf" class="panel" aria-live="polite">
+            <span id="qualityLabel">AUTO</span> · <strong><span id="fps">--</span> FPS</strong>
+            · <span id="inputLatency">-- ms</span>
         </div>
         <div id="centerMsg"></div>
         <div id="help" class="panel">
@@ -377,6 +420,15 @@
                     </select>
                 </div>
             </div>
+            <div>
+                <label>CALIDAD GRÁFICA</label><select id="quality">
+                    <option value="auto" selected>Automática</option>
+                    <option value="low">Baja · máxima fluidez</option>
+                    <option value="medium">Media · equilibrada</option>
+                    <option value="high">Alta · más detalle</option>
+                </select>
+                <p class="quality-note">AUTO ajusta los adornos antes de afectar a los controles.</p>
+            </div>
             <div id="garageInfo">
                 Deportivo equilibrado · buena aceleración y velocidad punta.
             </div>
@@ -406,10 +458,52 @@
     </div>
     <div id="toast"></div>
     <script type="module">
-        import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+        import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 
         const $ = (id) => document.getElementById(id),
             clamp = THREE.MathUtils.clamp;
+        const QUALITY_PRESETS = {
+            low: {
+                label: "BAJA",
+                pixelRatio: 0.82,
+                shadows: false,
+                shadowSize: 512,
+                rain: 420,
+                puddles: false,
+                decorative: false,
+                mapEvery: 3,
+            },
+            medium: {
+                label: "MEDIA",
+                pixelRatio: 1.08,
+                shadows: true,
+                shadowSize: 1024,
+                rain: 900,
+                puddles: true,
+                decorative: true,
+                mapEvery: 2,
+            },
+            high: {
+                label: "ALTA",
+                pixelRatio: 1.5,
+                shadows: true,
+                shadowSize: 1536,
+                rain: 1800,
+                puddles: true,
+                decorative: true,
+                mapEvery: 1,
+            },
+        };
+        const getAutoQuality = () => {
+            const cores = navigator.hardwareConcurrency || 4;
+            const memory = navigator.deviceMemory || 4;
+            return cores <= 4 || memory <= 4 ? "low" : cores <= 8 ? "medium" : "high";
+        };
+        let qualityMode = localStorage.getItem("f1Quality") || "auto";
+        if (!QUALITY_PRESETS[qualityMode] && qualityMode !== "auto") qualityMode = "auto";
+        $("quality").value = qualityMode;
+        let qualityLevel = qualityMode === "auto" ? getAutoQuality() : qualityMode;
+        const qualityAtStart = QUALITY_PRESETS[qualityLevel];
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0xa8c7d5);
         scene.fog = new THREE.Fog(0xa8c7d5, 260, 1000);
@@ -420,12 +514,12 @@
             1200,
         );
         const renderer = new THREE.WebGLRenderer({
-            antialias: true,
+            antialias: qualityLevel !== "low",
             powerPreference: "high-performance",
         });
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+        renderer.setPixelRatio(Math.min(devicePixelRatio, qualityAtStart.pixelRatio));
         renderer.setSize(innerWidth, innerHeight);
-        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.enabled = qualityAtStart.shadows;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.12;
@@ -436,7 +530,7 @@
         let sun = new THREE.DirectionalLight(0xffe4b5, 3.0);
         sun.position.set(-100, 150, 70);
         sun.castShadow = true;
-        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.mapSize.set(qualityAtStart.shadowSize, qualityAtStart.shadowSize);
         sun.shadow.camera.left = -290;
         sun.shadow.camera.right = 290;
         sun.shadow.camera.top = 230;
@@ -634,6 +728,10 @@
             "centripetal",
             0.5,
         );
+        const mapRoutePoints = Array.from({ length: 181 }, (_, i) => {
+            const point = route.getPointAt(i / 180);
+            return { x: 150 + point.x * 0.68, y: 110 + point.z * 0.68 };
+        });
         const TRACK_WIDTH = 18;
         function trackFrame(t) {
             let p = route.getPointAt(((t % 1) + 1) % 1),
@@ -652,6 +750,20 @@
             p.y += lift + Math.tan(bank) * offset;
             return p;
         }
+        const ROAD_SAMPLE_COUNT = 560;
+        const roadSamples = Array.from({ length: ROAD_SAMPLE_COUNT }, (_, i) => {
+            const t = i / ROAD_SAMPLE_COUNT;
+            const frame = trackFrame(t);
+            return {
+                t,
+                x: frame.p.x,
+                z: frame.p.z,
+                baseY: frame.p.y + 0.025,
+                normalX: frame.normal.x,
+                normalZ: frame.normal.z,
+                bank: frame.bank,
+            };
+        });
         function buildTrackTerrainBand(startOffset, endOffset, side) {
             const vertices = [],
                 uvs = [],
@@ -1090,6 +1202,7 @@
                     index++;
                 }
             stand.add(seats);
+            seats.userData.decorative = true;
         }
         grandstand(-145, 1);
         grandstand(145, -1);
@@ -1128,6 +1241,7 @@
                 tree = new THREE.Group();
             tree.position.set(x, -3.6, z);
             tree.scale.setScalar(scale);
+            tree.userData.decorative = true;
             const trunk = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.35, 0.55, 7, 7),
                 treeTrunkMat,
@@ -1190,7 +1304,8 @@
         // Car construction, with selectable body shape
         const carRoot = new THREE.Group();
         world.add(carRoot);
-        let wheels = [];
+        let wheels = [],
+            frontWheels = [];
         const carSpecs = {
             sport: {
                 name: "Kukis GT",
@@ -1223,6 +1338,7 @@
         function buildCar(type) {
             while (carRoot.children.length) carRoot.remove(carRoot.children[0]);
             wheels = [];
+            frontWheels = [];
             carVisual = new THREE.Group();
             carRoot.add(carVisual);
             const spec = carSpecs[type];
@@ -1368,6 +1484,7 @@
                         wheel.add(bar);
                     }
                     wheels.push(wheel);
+                    if (z < 0) frontWheels.push(wheel);
                 }
             for (let x of [-0.72, 0.72]) {
                 const lamp = new THREE.Mesh(
@@ -1500,10 +1617,10 @@
         }
 
         // Weather particle system
-        const rainCount = 2400,
+        const MAX_RAIN_COUNT = 1800,
             rainGeo = new THREE.BufferGeometry(),
-            rainPos = new Float32Array(rainCount * 3);
-        for (let i = 0; i < rainCount; i++) {
+            rainPos = new Float32Array(MAX_RAIN_COUNT * 3);
+        for (let i = 0; i < MAX_RAIN_COUNT; i++) {
             rainPos[i * 3] = (Math.random() - 0.5) * 100;
             rainPos[i * 3 + 1] = Math.random() * 45;
             rainPos[i * 3 + 2] = (Math.random() - 0.5) * 100;
@@ -1520,6 +1637,8 @@
         );
         rain.visible = false;
         scene.add(rain);
+        let rainActiveCount = qualityAtStart.rain;
+        rain.geometry.setDrawRange(0, rainActiveCount);
         let weather = "sun",
             timeMode = "day",
             clockHour = 12,
@@ -1546,16 +1665,93 @@
             scene.fog.color.copy(scene.background);
             renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12;
             sun.position.set(night ? -35 : -100, night ? 55 : 150, 70);
-            sun.castShadow = !night;
+            sun.castShadow = !night && QUALITY_PRESETS[qualityLevel].shadows;
             world.traverse((o) => {
                 if (o.material && o.material.emissive && o.userData.lamp)
                     o.material.emissiveIntensity = night ? 2 : 0;
             });
         }
+        const qualityOrder = ["low", "medium", "high"];
+        let qualityWindowTime = 0,
+            qualityWindowFrames = 0,
+            qualityLowWindows = 0,
+            qualityHighWindows = 0,
+            perfTime = 0,
+            perfFrames = 0,
+            lastFps = 0,
+            pendingInputAt = 0,
+            lastInputLatency = 0,
+            frameIndex = 0;
+        function updateQualityBadge() {
+            $("qualityLabel").textContent =
+                qualityMode === "auto"
+                    ? `AUTO · ${QUALITY_PRESETS[qualityLevel].label}`
+                    : QUALITY_PRESETS[qualityLevel].label;
+        }
+        function applyQualityLevel(level) {
+            qualityLevel = level;
+            const preset = QUALITY_PRESETS[level];
+            document.body.dataset.quality = level;
+            renderer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
+            renderer.shadowMap.enabled = preset.shadows;
+            renderer.shadowMap.type = level === "high" ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+            sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
+            sun.castShadow = preset.shadows && timeMode !== "night";
+            rainActiveCount = preset.rain;
+            rain.geometry.setDrawRange(0, rainActiveCount);
+            rain.visible = weather === "rain";
+            puddles.visible = weather === "rain" && preset.puddles;
+            world.traverse((object) => {
+                if (object.userData.decorative) object.visible = preset.decorative;
+            });
+            updateQualityBadge();
+        }
+        function setQualityMode(mode, announce = true) {
+            qualityMode = QUALITY_PRESETS[mode] ? mode : "auto";
+            localStorage.setItem("f1Quality", qualityMode);
+            qualityLowWindows = 0;
+            qualityHighWindows = 0;
+            applyQualityLevel(qualityMode === "auto" ? getAutoQuality() : qualityMode);
+            if (announce)
+                showToast(
+                    qualityMode === "auto"
+                        ? "Calidad automática: se adapta al rendimiento."
+                        : `Calidad gráfica: ${QUALITY_PRESETS[qualityLevel].label}.`,
+                );
+        }
+        function updateQualityMonitor(dt) {
+            if (qualityMode !== "auto" || !started) return;
+            qualityWindowTime += dt;
+            qualityWindowFrames++;
+            if (qualityWindowTime < 1.25) return;
+            const measuredFps = qualityWindowFrames / qualityWindowTime;
+            qualityWindowTime = 0;
+            qualityWindowFrames = 0;
+            if (measuredFps < 46) {
+                qualityLowWindows++;
+                qualityHighWindows = 0;
+            } else if (measuredFps > 57) {
+                qualityHighWindows++;
+                qualityLowWindows = 0;
+            } else {
+                qualityLowWindows = 0;
+                qualityHighWindows = 0;
+            }
+            const index = qualityOrder.indexOf(qualityLevel);
+            if (qualityLowWindows >= 2 && index > 0) {
+                applyQualityLevel(qualityOrder[index - 1]);
+                qualityLowWindows = 0;
+                showToast(`Rendimiento bajo: detalles ${QUALITY_PRESETS[qualityLevel].label.toLowerCase()}.`);
+            } else if (qualityHighWindows >= 5 && index < qualityOrder.length - 1) {
+                applyQualityLevel(qualityOrder[index + 1]);
+                qualityHighWindows = 0;
+                showToast(`Rendimiento estable: detalles ${QUALITY_PRESETS[qualityLevel].label.toLowerCase()}.`);
+            }
+        }
         function setWeather(w) {
             weather = w;
             rain.visible = w === "rain";
-            puddles.visible = w === "rain";
+            puddles.visible = w === "rain" && QUALITY_PRESETS[qualityLevel].puddles;
             roadMat.roughness = w === "rain" ? 0.24 : 0.72;
             roadMat.clearcoat = w === "rain" ? 0.7 : 0.35;
             roadMat.clearcoatRoughness = w === "rain" ? 0.08 : 0.3;
@@ -1642,32 +1838,31 @@
             carContactShadow.rotation.set(-Math.PI / 2, yaw, 0);
             carContactShadow.visible = true;
             carVisual.rotation.y = Math.PI;
+            carVisual.position.y = 0;
         }
         resetCar();
         function getRoadDistance(p) {
             let best = 1e9,
-                bt = 0,
+                sample = roadSamples[0],
                 offset = 0;
-            for (let i = 0; i < 560; i++) {
-                let t = i / 560,
-                    q = route.getPointAt(t),
+            for (let i = 0; i < ROAD_SAMPLE_COUNT; i++) {
+                const q = roadSamples[i],
                     dx = q.x - p.x,
                     dz = q.z - p.z,
                     d = dx * dx + dz * dz;
                 if (d < best) {
                     best = d;
-                    bt = t;
+                    sample = q;
                 }
             }
-            const frame = trackFrame(bt);
             offset =
-                (p.x - frame.p.x) * frame.normal.x +
-                (p.z - frame.p.z) * frame.normal.z;
+                (p.x - sample.x) * sample.normalX +
+                (p.z - sample.z) * sample.normalZ;
             return {
                 d: Math.sqrt(best),
-                t: bt,
+                t: sample.t,
                 offset,
-                y: trackPoint(bt, offset, 0.025).y,
+                y: sample.baseY + Math.tan(sample.bank) * offset,
             };
         }
         function moveAlong(curve, t, offset = 0) {
@@ -1822,6 +2017,10 @@
         }
         function updateDriving(dt) {
             if (!started) return;
+            if (pendingInputAt) {
+                lastInputLatency = Math.min(999, performance.now() - pendingInputAt);
+                pendingInputAt = 0;
+            }
             elapsed += dt;
             let throttle = keys.ArrowUp || keys.KeyW,
                 brake = keys.ArrowDown || keys.KeyS,
@@ -1866,6 +2065,7 @@
             carContactShadow.position.set(carPos.x, carPos.y + 0.025, carPos.z);
             carContactShadow.rotation.set(-Math.PI / 2, yaw, 0);
             carVisual.rotation.y = Math.PI;
+            carVisual.position.y = Math.sin(elapsed * (9 + speedFactor * 10)) * speedFactor * 0.025;
             carVisual.rotation.z = THREE.MathUtils.damp(
                 carVisual.rotation.z,
                 -steer * speedFactor * 0.09,
@@ -1873,6 +2073,7 @@
                 dt,
             );
             for (let w of wheels) w.rotation.x -= velocity * dt * 0.11;
+            for (let w of frontWheels) w.rotation.y = steer * 0.24;
             dist += Math.abs(velocity * dt);
             gear =
                 velocity < 0
@@ -1909,9 +2110,9 @@
                     carPos.z + forward.z * 20,
                 );
             }
-            if (weather === "rain") {
+            if (weather === "rain" && rain.visible) {
                 let a = rain.geometry.attributes.position;
-                for (let i = 0; i < rainCount; i++) {
+                for (let i = 0; i < rainActiveCount; i++) {
                     a.array[i * 3] += carPos.x * 0.0005;
                     a.array[i * 3 + 1] -= 38 * dt;
                     if (a.array[i * 3 + 1] < 0) {
@@ -1975,10 +2176,10 @@
             x.strokeStyle = "#d2c28d";
             x.lineWidth = 18;
             x.beginPath();
-            for (let i = 0; i <= 180; i++) {
-                let p = route.getPointAt(i / 180),
-                    px = 150 + p.x * 0.68,
-                    py = 110 + p.z * 0.68;
+            for (let i = 0; i < mapRoutePoints.length; i++) {
+                let p = mapRoutePoints[i],
+                    px = p.x,
+                    py = p.y;
                 i ? x.lineTo(px, py) : x.moveTo(px, py);
             }
             x.closePath();
@@ -2004,13 +2205,24 @@
             requestAnimationFrame(animate);
             let dt = Math.min((now - last) / 1000, 0.04);
             last = now;
+            frameIndex++;
             if (started) {
                 updateDriving(dt);
                 updateActors(dt);
             }
             updateCrashDebris(dt);
-            drawMap();
+            if (frameIndex % QUALITY_PRESETS[qualityLevel].mapEvery === 0) drawMap();
             renderer.render(scene, camera);
+            perfTime += dt;
+            perfFrames++;
+            if (perfTime >= 0.5) {
+                lastFps = perfFrames / perfTime;
+                $("fps").textContent = Math.round(lastFps);
+                $("inputLatency").textContent = `${Math.round(lastInputLatency || 0)} ms`;
+                perfTime = 0;
+                perfFrames = 0;
+            }
+            updateQualityMonitor(dt);
         }
         requestAnimationFrame(animate);
 
@@ -2029,6 +2241,7 @@
         $("nextCar").onclick = () =>
             selectCar(carKeys[(carKeys.indexOf(selected) + 1) % 3]);
         $("weather").onchange = (e) => setWeather(e.target.value);
+        $("quality").onchange = (e) => setQualityMode(e.target.value);
         $("timeMode").onchange = (e) => {
             dayCycle = false;
             setTime(e.target.value);
@@ -2083,6 +2296,7 @@
         $("backToGarage").onclick = () => openGarage();
         addEventListener("keydown", (e) => {
             keys[e.code] = true;
+            pendingInputAt = performance.now();
             if (
                 ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(
                     e.code,
@@ -2111,6 +2325,7 @@
             let on = (e) => {
                 e.preventDefault();
                 keys[k] = true;
+                pendingInputAt = performance.now();
             },
                 off = (e) => {
                     e.preventDefault();
@@ -2128,6 +2343,7 @@
         });
         setWeather("sun");
         setTime("day");
+        applyQualityLevel(qualityLevel);
     </script>
 </body>
 
