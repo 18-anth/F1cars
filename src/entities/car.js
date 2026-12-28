@@ -10,8 +10,13 @@ export const CAR_SPECS = {
 };
 
 function paintMaterial(THREE, color, quality) {
-    if (quality === "low") return new THREE.MeshStandardMaterial({ color, metalness: 0.28, roughness: 0.42 });
-    return new THREE.MeshPhysicalMaterial({ color, metalness: 0.48, roughness: 0.24, clearcoat: quality === "high" ? 1 : 0.6, clearcoatRoughness: 0.12, envMapIntensity: quality === "high" ? 1.15 : 0.8 });
+    if (quality === "low") return new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.4 });
+    const high = quality === "high";
+    return new THREE.MeshPhysicalMaterial({
+        color, metalness: high ? 0.68 : 0.62, roughness: high ? 0.26 : 0.3,
+        clearcoat: high ? 1 : 0.8, clearcoatRoughness: high ? 0.1 : 0.14,
+        envMapIntensity: high ? 1 : 0.8
+    });
 }
 
 function alloyWheel(THREE, parent, side, radius, depth) {
@@ -119,6 +124,15 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
     }
 
     function build() {
+        const oldGeometries = new Set(), oldMaterials = new Set();
+        for (const child of visual.children) child.traverse(part => {
+            if (part.geometry) oldGeometries.add(part.geometry);
+            for (const material of Array.isArray(part.material) ? part.material : [part.material]) {
+                if (material) oldMaterials.add(material);
+            }
+        });
+        for (const geometry of oldGeometries) geometry.dispose();
+        for (const material of oldMaterials) material.dispose();
         while (visual.children.length) visual.remove(visual.children[0]);
         wheels.length = 0; frontWheels.length = 0; brakeLights.length = 0;
         bodyMaterial = paintMaterial(THREE, spec().color, quality);
@@ -131,7 +145,7 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         const cabinShape = new THREE.Shape(); cabinShape.moveTo(-0.64, -0.67); cabinShape.lineTo(0.64, -0.67); cabinShape.lineTo(0.72, -0.32); cabinShape.lineTo(0.65, 0.68); cabinShape.lineTo(0.48, 1.05); cabinShape.lineTo(-0.48, 1.05); cabinShape.lineTo(-0.65, 0.68); cabinShape.lineTo(-0.72, -0.32); cabinShape.closePath();
         const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, { depth: 0.72, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 }); cabinGeometry.translate(0, 0, -0.36); cabinGeometry.rotateX(-Math.PI / 2);
         const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshStandardMaterial({ color: 0x1a3a4b, metalness: 0.38, roughness: quality === "low" ? 0.28 : 0.13 })); cabin.position.y = 1.02; cabin.castShadow = true; visual.add(cabin);
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), new THREE.MeshStandardMaterial({ color: spec().color, metalness: 0.38, roughness: 0.3 })); hood.position.set(0, 1.2, -1.33); visual.add(hood);
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), bodyMaterial); hood.position.set(0, 1.2, -1.33); visual.add(hood);
         const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 })); bumper.position.set(0, 0.43, -2.26); visual.add(bumper);
         }
         const tireMat = new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.93 }); const rimMat = new THREE.MeshStandardMaterial({ color: 0xadb9bf, metalness: 0.88, roughness: 0.2 });

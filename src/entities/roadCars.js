@@ -20,10 +20,35 @@ export function buildRoadCar(T, group, type, paint, brakes) {
     }
     function box(x,y,z,w,h,d,material) {return mesh(new T.BoxGeometry(w,h,d),material,x,y,z);}
     function shell(rings, materials, panelMaterial) {
-        const vertices=[], indices=[], geo=new T.BufferGeometry(), n=rings[0].length;
-        function face(points,material) {
+        const vertices=[], indices=[], uvs=[], geo=new T.BufferGeometry(), n=rings[0].length;
+        const tileLength = 1.1;
+        const centers = rings.map(ring => ring.reduce((center, point) => {
+            center.x += point[0] / n; center.y += point[1] / n; center.z += point[2] / n; return center;
+        }, new T.Vector3()));
+        const longitudinal = [0];
+        for (let j = 1; j < rings.length; j++) longitudinal.push(longitudinal[j - 1] + centers[j].distanceTo(centers[j - 1]));
+        const perimeters = rings.map(ring => ring.reduce((length, point, k) => {
+            const next = ring[(k + 1) % n];
+            return length + Math.hypot(next[0] - point[0], next[1] - point[1], next[2] - point[2]);
+        }, 0));
+        const meanPerimeter = perimeters.reduce((sum, perimeter) => sum + perimeter, 0) / perimeters.length;
+        const perimeterRepeats = Math.max(1, Math.round(meanPerimeter / tileLength));
+        const ringV = rings.map((ring, j) => {
+            let distance = 0;
+            return ring.map((point, k) => {
+                if (k > 0) {
+                    const previous = ring[k - 1];
+                    distance += Math.hypot(point[0] - previous[0], point[1] - previous[1], point[2] - previous[2]);
+                }
+                return distance / perimeters[j] * perimeterRepeats;
+            });
+        });
+        function face(points, material, faceUvs) {
             const first=vertices.length/3, start=indices.length;
-            for(const point of points) vertices.push(...point);
+            for(let i=0;i<points.length;i++) {
+                vertices.push(...points[i]);
+                uvs.push(...faceUvs[i]);
+            }
             for(let k=1;k<points.length-1;k++) indices.push(first,first+k,first+k+1);
             const previous=geo.groups.at(-1);
             if(previous?.materialIndex===material) previous.count+=indices.length-start;
@@ -31,10 +56,20 @@ export function buildRoadCar(T, group, type, paint, brakes) {
         }
         for(let j=1;j<rings.length;j++) for(let k=0;k<n;k++) {
             const next=(k+1)%n;
-            face([rings[j-1][k],rings[j][k],rings[j][next],rings[j-1][next]],panelMaterial(j,k));
+            const nextV = next === 0 ? perimeterRepeats : ringV[j][next];
+            const previousNextV = next === 0 ? perimeterRepeats : ringV[j - 1][next];
+            face([rings[j-1][k],rings[j][k],rings[j][next],rings[j-1][next]],panelMaterial(j,k),[
+                [longitudinal[j - 1] / tileLength,ringV[j - 1][k]],
+                [longitudinal[j] / tileLength,ringV[j][k]],
+                [longitudinal[j] / tileLength,nextV],
+                [longitudinal[j - 1] / tileLength,previousNextV]
+            ]);
         }
-        face(rings[0],0); face([...rings.at(-1)].reverse(),0);
-        geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+        face(rings[0],0,rings[0].map(([x,y])=>[x/tileLength,y/tileLength]));
+        face([...rings.at(-1)].reverse(),0,[...rings.at(-1)].reverse().map(([x,y])=>[x/tileLength,y/tileLength]));
+        geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+        geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+        geo.setIndex(indices);geo.computeVertexNormals();
         return mesh(geo,materials);
     }
     const sections=profile.body;

@@ -11,3 +11,11 @@ Controles:
 - `C`: cambiar la cámara.
 - `N`: activar o pausar el ciclo día/noche.
 - `Esc`: volver al garaje.
+
+## Inialización
+
+´´´python
+
+curl.exe --max-time 5 -sS -o NUL -w "%{http_code}" <http://127.0.0.1:8766/index.html>
+
+´´´
