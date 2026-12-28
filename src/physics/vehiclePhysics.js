@@ -14,8 +14,8 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 export class VehiclePhysics {
-    constructor({ track, player, rivals, input, camera, particles, difficulty, onImpact, onCrash, onToast }) {
-        this.track = track; this.player = player; this.rivals = rivals; this.input = input; this.camera = camera; this.particles = particles; this.difficulty = difficulty; this.onImpact = onImpact; this.onCrash = onCrash; this.onToast = onToast;
+    constructor({ track, player, rivals, input, camera, particles, difficulty, onImpact, onCrash, onAudio, onToast }) {
+        this.track = track; this.player = player; this.rivals = rivals; this.input = input; this.camera = camera; this.particles = particles; this.difficulty = difficulty; this.onImpact = onImpact; this.onCrash = onCrash; this.onAudio = onAudio; this.onToast = onToast;
         this.position = new THREE.Vector3(); this.velocityVector = new THREE.Vector3(); this.velocity = 0; this.steer = 0; this.yaw = 0; this.distance = 0; this.elapsed = 0; this.lap = 1; this.previousT = 0; this.started = false; this.impactCooldown = 0; this.recovery = 0; this.lastAcceleration = 0;
     }
 
@@ -39,7 +39,7 @@ export class VehiclePhysics {
         if (this.velocityVector.length() < (strong ? 7 : 3)) this.velocityVector.copy(this.forward()).multiplyScalar(strong ? 7 : 3);
         this.position.addScaledVector(normal, strong ? 1.05 : 0.55); this.syncSpeed();
         const strength = strong ? Math.min(0.52, 0.24 + incoming / 150) : Math.min(0.18, 0.05 + incoming / 300);
-        if (this.onCrash) this.onCrash({ position, normal, speed: incoming, strong, kind }); else this.particles?.emitImpact(position, normal, incoming, strong); this.onImpact?.(strength, normal, strong);
+        this.onAudio?.({ type: "impact", position, normal, speed: incoming, strong, kind }); if (this.onCrash) this.onCrash({ position, normal, speed: incoming, strong, kind }); else this.particles?.emitImpact(position, normal, incoming, strong); this.onImpact?.(strength, normal, strong);
         this.onToast?.(strong ? "¡CHOQUE FUERTE! Rebote y recuperación." : kind === "rival" ? "¡Toque! Desvío controlado." : "¡Roce! El coche recupera la trazada.");
     }
 
