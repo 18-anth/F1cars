@@ -1,8 +1,34 @@
 # F1 Racing 2.0
 
-Para ejecutar el juego en Windows, haz doble clic en `abrir_juego.bat`.
+## Versión web
 
-También puedes abrir directamente `los_kukis_racing_2.html` con Chrome, Edge o Firefox.
+Requisitos: Node.js 18 o superior y npm. La primera vez, instala las dependencias
+y arranca el servidor local:
+
+```powershell
+npm install
+npm start
+```
+
+Abre la dirección local que muestra Vite (normalmente `http://127.0.0.1:5173`).
+En adelante, basta con ejecutar `npm start`. Para generar el paquete web listo
+para publicar:
+
+```powershell
+npm run build
+```
+
+El resultado queda en `dist/`. Sube todo el contenido de esa carpeta a un
+hosting de archivos estáticos (por ejemplo, GitHub Pages, Netlify o itch.io).
+Para probar el paquete localmente antes de publicarlo, ejecuta `npm run preview`.
+Three.js y los recursos del juego se incluyen en el paquete; no depende de un
+CDN. La música y efectos de audio hacen que el paquete sea grande.
+
+## Ejecución en Windows
+
+Haz doble clic en `abrir_juego.bat`.
+
+También puedes servir el juego por HTTP local con cualquier servidor estático.
 
 Controles:
 
@@ -16,14 +42,6 @@ Controles:
 
 - **Circuitos y conducción.** El garaje incorpora Eses del Estuario, Puerto de Niebla y Filo del Cóndor. Se corrigieron dos horquillas de Technical Hairpins. La pendiente, el peralte y la lluvia afectan al agarre del coche y al punto de frenada de los rivales.
 - **Radio de carrera.** Cinco pistas nuevas se alternan con el tema original. La cabina muestra el título y el volumen musical predeterminado subió del 25 % al 32 %.
-
-## Inialización
-
-´´´python
-
-curl.exe --max-time 5 -sS -o NUL -w "%{http_code}" <http://127.0.0.1:8766/index.html>
-
-´´´
 
 ## Three.js resource ownership
 

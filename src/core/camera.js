@@ -1,4 +1,4 @@
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import * as THREE from "three";
 
 function dampAngle(current, target, lambda, dt) {
     let delta = (target - current + Math.PI) % (Math.PI * 2) - Math.PI;

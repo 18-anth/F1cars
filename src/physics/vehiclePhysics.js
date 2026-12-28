@@ -1,5 +1,5 @@
 import { groundVehicle, carContact } from "./contact.js";
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import * as THREE from "three";
 import { GRAVITY, WET_GRIP } from "./roadDynamics.js";
 
 const PHYSICS_TUNES = {

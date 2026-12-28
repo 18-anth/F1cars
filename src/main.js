@@ -1,5 +1,5 @@
 import { groundVehicle } from "./physics/contact.js";
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import * as THREE from "three";
 import { TRACKS, getTrackDefinition } from "./data/tracksCatalog.js";
 import { getInitialQuality, QualityManager } from "./config/quality.js";
 import { InputManager } from "./core/input.js";
