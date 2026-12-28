@@ -19,6 +19,7 @@ export class InputManager {
                 if (event.code === "KeyR" || key === "r") this.onAction?.("reset");
                 if (event.code === "KeyC" || key === "c") this.onAction?.("camera");
                 if (event.code === "KeyN" || key === "n") this.onAction?.("cycle");
+                if (event.code === "KeyP" || key === "p") this.onAction?.("pause");
                 if (event.code === "Escape" || key === "escape") this.onAction?.("garage");
             }
         }, { passive: false });

@@ -25,15 +25,29 @@
         <div id="centerMsg"></div>
         <button id="cameraBtn" class="panel" type="button">CAM: PERSECUCIÓN</button>
         <button id="raceAudio" class="panel" popovertarget="mixPanel">Audio</button>
+        <button id="pauseRace" class="panel" type="button" hidden>PAUSAR</button>
+        <div id="raceStatus" class="panel" aria-live="polite" hidden>
+            <div><small>POSICIÓN</small><strong id="racePosition">5.º / 5</strong></div>
+            <div><small>VUELTA</small><strong id="raceLap">1 / 3</strong><small id="raceLapsLeft">3 vueltas restantes</small></div>
+            <strong id="raceGap"></strong>
+        </div>
         <div id="impactFlash" aria-hidden="true"></div>
         <details id="help" class="panel"><summary>Controles</summary>
             <p><kbd>↑</kbd> Acelerar · <kbd>↓</kbd> Frenar<br><kbd>←</kbd> <kbd>→</kbd> Girar · También puedes usar WASD</p>
-            <p>Espacio · Freno de mano<br>C · Cambiar cámara<br>R · Recolocar coche<br>N · Ciclo día/noche<br>Esc · Garaje</p>
+            <p>Espacio · Freno de mano<br>C · Cambiar cámara · P · Pausar<br>R · Recolocar coche<br>N · Ciclo día/noche<br>Esc · Garaje</p>
         </details>
         <canvas id="minimap" width="300" height="220" role="img" aria-label="Mapa del circuito con tu posición y los rivales"></canvas>
         <div id="touch">
             <div><button class="ctrl" data-key="ArrowLeft" aria-label="Girar a la izquierda">←</button><button class="ctrl" data-key="ArrowRight" aria-label="Girar a la derecha">→</button></div>
             <div><button class="ctrl pedal handbrake" data-key="Space">Freno de mano</button><button class="ctrl pedal" data-key="ArrowDown">Freno</button><button class="ctrl pedal gas" data-key="ArrowUp">Gas</button></div>
+        </div>
+    </div>
+
+    <div id="pauseOverlay" hidden>
+        <div class="card">
+            <h2>PAUSA</h2>
+            <p class="sub">La carrera está detenida.</p>
+            <button class="primary" id="resumeRace" type="button">CONTINUAR CARRERA</button>
         </div>
     </div>
 
@@ -96,8 +110,8 @@
         <object id="touringWheel" type="image/svg+xml" data="./assets/cockpit-wheel.svg" tabindex="-1" aria-hidden="true"></object>
     </div>
 
-    <div id="raceOver"><div class="card"><h2>¡CARRERA<br />PERDIDA!</h2>
-        <p class="sub">Impacto contra el muro. El coche quedó destrozado y fuera de carrera.</p>
+    <div id="raceOver"><div class="card"><h2 id="raceResultTitle">CARRERA TERMINADA</h2>
+        <p id="raceResultMessage" class="sub"></p>
         <button class="primary" id="retry">VOLVER A CORRER</button><div class="row"><button class="secondary" id="backToGarage">VOLVER AL GARAJE</button></div>
     </div></div>
     <div id="toast"></div>

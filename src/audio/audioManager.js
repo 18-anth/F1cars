@@ -93,6 +93,8 @@ export class AudioManager {
 
     startMenuMusic() { this.playTrack(GARAGE_TRACK); }
     startRaceMusic() { this.playNextRaceTrack(); this.playLaunch(); }
+    pauseMusic() { this.musicPlayer?.pause(); }
+    resumeMusic() { if (this.musicPlayer && this.currentTrack) return this.musicPlayer.play(); }
     pauseEngine() { if (!this.context) return; const now = this.context.currentTime; this.engineGain?.gain.setTargetAtTime(0, now, 0.08); this.turboGain?.gain.setTargetAtTime(0, now, 0.08); this.windGain?.gain.setTargetAtTime(0, now, 0.08); }
 
     setEnabled(value) { this.enabled = value; if (this.master && this.context) this.master.gain.setTargetAtTime(value ? this.levels.master : 0, this.context.currentTime, 0.04); }

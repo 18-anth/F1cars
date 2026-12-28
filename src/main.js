@@ -12,6 +12,7 @@ import { CrashSequence } from "./fx/crashSequence.js";
 import { Hud } from "./ui/hud.js";
 import { AudioManager } from "./audio/audioManager.js";
 import { ResourceScope } from "./core/resourceScope.js";
+import { getRaceGapText, getRaceStandings, TOTAL_LAPS } from "./data/raceProgress.js";
 
 const $ = (id) => document.getElementById(id);
 for (const circuit of TRACKS) {
@@ -42,7 +43,7 @@ const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = riv
 installRoadLighting(THREE,player.root,1);
 for (const rival of rivals) installRoadLighting(THREE,rival.mesh,-1);
 const particles = new ParticlePool({ scene, quality: initialQuality.level }); const followCamera = new FollowCamera(camera); followCamera.setVehicleVisual(player.visual, player.cockpit); const hud = new Hud(); const crashSequence = new CrashSequence({ camera: followCamera, particles, hud });
-let weather = "sun", timeMode = "day", clockHour = 12, dayCycle = false, started = false, soundOn = true; let currentSnapshot = { speed: 0, gear: 1, distance: 0, clock: 0, position: new THREE.Vector3(), steer: 0 };
+let weather = "sun", timeMode = "day", clockHour = 12, dayCycle = false, started = false, paused = false, soundOn = true; let currentSnapshot = { speed: 0, gear: 1, distance: 0, clock: 0, position: new THREE.Vector3(), steer: 0 };
 const audio = new AudioManager();
 $("mixPanel").addEventListener("keydown",event=>event.stopPropagation());
 $("mixPanel").addEventListener("toggle",()=>input.clear());
@@ -72,9 +73,73 @@ function setTime(mode) { timeMode = mode; clockHour = mode === "night" ? 0 : mod
 function setWeather(next) { weather = next; quality.setWeather(weather); track.roadMat.roughness = weather === "rain" ? 0.24 : 0.72; track.roadMat.clearcoat = weather === "rain" ? 0.7 : 0.35; track.roadMat.clearcoatRoughness = weather === "rain" ? 0.08 : 0.3; track.roadMat.color.set(weather === "rain" ? 0x879297 : 0xffffff); hud.showToast(weather === "rain" ? "Lluvia activada: cuidado con el agarre." : "Clima soleado activado."); }
 
 let physics;
-function openGarage() { started = false; physics.stop(); audio.pauseEngine(); audio.startMenuMusic(); hud.showRaceOver(false); hud.showMenu(true); }
-async function startRace() { await initAudio(); audio.startRaceMusic(); hud.showRaceOver(false); hud.showMenu(false); physics.start(); started = true; setWeather($("weather").value); setTime($("timeMode").value); hud.showToast("¡A correr! Busca tu línea y compite por el circuito."); }
-function handleAction(action) { if (action === "reset") { physics.reset(); audio.event("reset"); hud.showToast("Vehículo recolocado."); } if (action === "camera") { followCamera.toggle(); const cameraLabel = ["CHASE", "CERCANA", "COCKPIT"][followCamera.mode]; hud.setText("cameraBtn", `CAM: ${cameraLabel}`); hud.showToast(`Cámara: ${cameraLabel.toLowerCase()}.`); } if (action === "cycle") { dayCycle = !dayCycle; hud.showToast(dayCycle ? "Ciclo día/noche activado" : "Ciclo día/noche pausado"); } if (action === "garage") openGarage(); }
+function getStandings(snapshot = currentSnapshot) {
+    return getRaceStandings(
+        { lap: snapshot.lap ?? physics.lap, t: snapshot.road?.t ?? 0 },
+        rivals.map((rival) => ({ lap: rival.lap, t: rival.t, disposed: rival.mesh.userData.disposed })),
+    );
+}
+function getRaceHud() {
+    const standings = getStandings();
+    const position = standings.findIndex((racer) => racer.isPlayer) + 1;
+    const lap = Math.min(TOTAL_LAPS, currentSnapshot.lap ?? physics.lap);
+    return {
+        position,
+        racers: standings.length,
+        lap,
+        totalLaps: TOTAL_LAPS,
+        lapsLeft: Math.max(0, TOTAL_LAPS - lap + 1),
+        gap: getRaceGapText(standings),
+    };
+}
+function openGarage() {
+    started = false; paused = false; physics.stop(); input.clear();
+    audio.pauseEngine(); audio.startMenuMusic();
+    hud.setPaused(false); hud.showRaceControls(false); hud.showRaceOver(false); hud.showMenu(true);
+}
+function finishRace(snapshot) {
+    const standings = getStandings(snapshot);
+    const position = standings.findIndex((racer) => racer.isPlayer) + 1;
+    started = false; paused = false; physics.stop(); input.clear();
+    audio.pauseEngine(); audio.pauseMusic();
+    hud.setPaused(false); hud.showRaceControls(false); hud.showMenu(false);
+    hud.setRaceResult(
+        position === 1 ? "¡VICTORIA!" : "CARRERA TERMINADA",
+        `Terminaste ${position}.º de ${standings.length} después de ${TOTAL_LAPS} vueltas.`,
+    );
+    hud.showRaceOver(true);
+}
+function toggleRacePause() {
+    if (!started) return;
+    paused = !paused;
+    input.clear();
+    if (paused) {
+        physics.pause(); audio.pauseEngine(); audio.pauseMusic();
+    } else {
+        physics.resume();
+        const musicResume = audio.resumeMusic();
+        if (musicResume) musicResume.catch((error) => {
+            if (error.name !== "AbortError") hud.showToast("No se pudo reanudar la música.");
+        });
+    }
+    hud.setPaused(paused);
+}
+async function startRace() {
+    await initAudio();
+    audio.startRaceMusic(); resetRivals(); physics.start();
+    started = true; paused = false;
+    hud.setPaused(false); hud.showRaceControls(true); hud.showRaceOver(false); hud.showMenu(false);
+    setWeather($("weather").value); setTime($("timeMode").value);
+    hud.showToast(`¡A correr! Completa ${TOTAL_LAPS} vueltas y alcanza a tus rivales.`);
+}
+function handleAction(action) {
+    if (paused && !["pause", "garage"].includes(action)) return;
+    if (action === "pause") toggleRacePause();
+    if (action === "reset") { physics.reset(); audio.event("reset"); hud.showToast("Vehículo recolocado."); }
+    if (action === "camera") { followCamera.toggle(); const cameraLabel = ["CHASE", "CERCANA", "COCKPIT"][followCamera.mode]; hud.setText("cameraBtn", `CAM: ${cameraLabel}`); hud.showToast(`Cámara: ${cameraLabel.toLowerCase()}.`); }
+    if (action === "cycle") { dayCycle = !dayCycle; hud.showToast(dayCycle ? "Ciclo día/noche activado" : "Ciclo día/noche pausado"); }
+    if (action === "garage") openGarage();
+}
 const input = new InputManager({ onAction: handleAction });
 
 function updateRivals(dt) {
@@ -87,7 +152,9 @@ function updateRivals(dt) {
         const target = Math.min(rival.topSpeed, track.cornerSpeed(rival.t, wet)) * pace * (rival.contactBrake ? 0.62 : 1);
         const previous=rival.pace??target;
         rival.pace = previous + THREE.MathUtils.clamp(target - previous, -(wet ? 8 : 11) * dt, (wet ? 4 : 6) * dt);
+        const previousT = rival.t;
         rival.t=(rival.t+rival.pace*dt/track.length)%1;
+        if (rival.t < previousT - 0.55 && rival.pace > 5) rival.lap++;
         const {p,tan}=track.moveAlong(rival.t,rival.offset);
         rival.heading=Math.atan2(tan.x,tan.z);
         rival.vx=tan.x*rival.pace; rival.vz=tan.z*rival.pace;
@@ -103,6 +170,7 @@ function updateRivals(dt) {
 function resetRivals() {
     rivals.forEach((rival, index) => {
         rival.t = 0.18 + index * 0.17;
+        rival.lap = 1;
         rival.pace = undefined;
         rival.contactBrake = 0;
     });
@@ -112,7 +180,7 @@ function updateRain(dt) { if (weather !== "rain" || !track.rain.visible) return;
 
 function switchTrack(trackId) {
     const definition = getTrackDefinition(trackId); if (definition.id === track.id) return;
-    started = false;
+    started = false; paused = false;
     physics.stop();
     const previous = track;
     track = createTrack({ THREE, renderer, scene, definition });
@@ -124,6 +192,7 @@ function switchTrack(trackId) {
     quality.setTrack(track);
     hud.setValue("trackSelect", track.id);
     hud.setTrackInfo(definition.name, definition.description);
+    hud.setPaused(false); hud.showRaceControls(false);
     hud.showMenu(true);
     setWeather($("weather").value);
     updateLighting();
@@ -131,7 +200,7 @@ function switchTrack(trackId) {
     hud.showToast(`Pista cargada: ${definition.name}.`);
 }
 
-physics = new VehiclePhysics({ track, player, rivals, input, camera: followCamera, particles, difficulty: () => $("difficulty").value, onImpact: (strength, normal) => followCamera.triggerShake(strength, normal), onCrash: (event) => crashSequence.trigger(event), onAudio: (event) => audio.event(event.type, event), onToast: (text) => hud.showToast(text) }); physics.reset();
+physics = new VehiclePhysics({ track, player, rivals, input, camera: followCamera, particles, difficulty: () => $("difficulty").value, onImpact: (strength, normal) => followCamera.triggerShake(strength, normal), onCrash: (event) => crashSequence.trigger(event), onAudio: (event) => audio.event(event.type, event), onToast: (text) => hud.showToast(text), onFinish: finishRace }); physics.reset();
 currentSnapshot = physics.snapshot();
 resetRivals();
 const quality = new QualityManager({ renderer, sun, world: track.world, rain: track.rain, puddles: track.puddles, getWeather: () => weather, onLevelChange: (level, mode, preset, levelChanged) => { if (levelChanged) { player.setQuality(level); for (const rival of rivals) { if (!rival.mesh.userData.disposed) rival.mesh.setQuality(level); } particles.setQuality(level); } hud.setText("qualityLabel", mode === "auto" ? `AUTO · ${preset.label}` : preset.label); } });
@@ -139,6 +208,8 @@ hud.setValue("quality", quality.mode); hud.setValue("trackSelect", track.id); hu
 
 hud.bindQuality((mode) => { quality.setMode(mode); hud.showToast(mode === "auto" ? "Calidad automática: se adapta al rendimiento." : `Calidad gráfica: ${quality.preset.label}.`); }); hud.bindTrack(switchTrack);
 hud.bind("cameraBtn", "click", () => handleAction("camera"));
+hud.bind("pauseRace", "click", toggleRacePause);
+hud.bind("resumeRace", "click", toggleRacePause);
 hud.bind("carSelect", "change", (event) => { player.setType(event.target.value); hud.setGarageInfo(CAR_SPECS[event.target.value].desc); }); const carKeys = Object.keys(CAR_SPECS); hud.bind("prevCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + carKeys.length - 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("nextCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("weather", "change", (event) => setWeather(event.target.value)); hud.bind("timeMode", "change", (event) => { dayCycle = false; setTime(event.target.value); }); hud.bind("soundBtn", "click", () => { soundOn = !soundOn; $("mixMute").textContent=soundOn?"Silenciar":"Activar sonido"; hud.setText("soundBtn", soundOn ? "🔊 Sonido: activado" : "🔇 Sonido: apagado"); audio.setEnabled(soundOn); }); hud.bind("start", "click", startRace); hud.bind("retry", "click", startRace); hud.bind("backToGarage", "click", openGarage);
 
 document.addEventListener("pointerdown", (event) => { if (started || event.target.closest("#start")) return; initAudio().then(() => { if (!started) audio.startMenuMusic(); }); }, { once: true });
@@ -176,14 +247,54 @@ function updateInterior(now) {
     renderer.setScissorTest(false);
     renderer.setViewport(0,0,innerWidth,innerHeight);
 }
-function animate(now) { if (appDisposed) return; animationFrameId = requestAnimationFrame(animate); const realDt = Math.min((now - last) / 1000, 0.04); last = now; frameIndex++; const timeScale = crashSequence.update(realDt), dt = realDt * timeScale; if (started) { const steps=Math.max(1,Math.ceil(dt*120)); for(let step=0;step<steps;step++) { updateRivals(dt/steps); currentSnapshot=physics.update(dt/steps,weather); } if (dayCycle) { clockHour = (clockHour + dt * 0.03) % 24; timeMode = clockHour < 6 || clockHour > 19 ? "night" : clockHour > 17 ? "sunset" : "day"; updateLighting(); } updateRain(dt); updateAudio(); } particles.update(realDt); if (frameIndex % quality.preset.mapEvery === 0) hud.drawMap($("minimap"), track, currentSnapshot, rivals); updateInterior(now); renderer.render(scene, camera); perfTime += realDt; perfFrames++; if (perfTime >= 0.5) { fps = perfFrames / perfTime; frameTime = 1000 / fps; perfTime = 0; perfFrames = 0; } const change = quality.update(realDt, started); if (change) hud.showToast(change === "down" ? `Rendimiento bajo: detalles ${quality.preset.label.toLowerCase()}.` : `Rendimiento estable: detalles ${quality.preset.label.toLowerCase()}.`); hud.update(currentSnapshot, { fps, frameTime, inputLatency: input.lastLatency, qualityLabel: quality.mode === "auto" ? `AUTO · ${quality.preset.label}` : quality.preset.label }); }
+function animate(now) {
+    if (appDisposed) return;
+    animationFrameId = requestAnimationFrame(animate);
+    const realDt = Math.min((now - last) / 1000, 0.04);
+    last = now; frameIndex++;
+    const timeScale = paused ? 0 : crashSequence.update(realDt);
+    const dt = realDt * timeScale;
+    if (started && !paused) {
+        const steps = Math.max(1, Math.ceil(dt * 120));
+        for (let step = 0; step < steps; step++) {
+            updateRivals(dt / steps);
+            currentSnapshot = physics.update(dt / steps, weather);
+            if (!started) break;
+        }
+        if (started) {
+            if (dayCycle) {
+                clockHour = (clockHour + dt * 0.03) % 24;
+                timeMode = clockHour < 6 || clockHour > 19 ? "night" : clockHour > 17 ? "sunset" : "day";
+                updateLighting();
+            }
+            updateRain(dt);
+            updateAudio();
+        }
+    }
+    particles.update(paused ? 0 : realDt);
+    if (frameIndex % quality.preset.mapEvery === 0) hud.drawMap($("minimap"), track, currentSnapshot, rivals);
+    updateInterior(now);
+    renderer.render(scene, camera);
+    perfTime += realDt; perfFrames++;
+    if (perfTime >= 0.5) {
+        fps = perfFrames / perfTime; frameTime = 1000 / fps;
+        perfTime = 0; perfFrames = 0;
+    }
+    const change = quality.update(realDt, started && !paused);
+    if (change) hud.showToast(change === "down" ? `Rendimiento bajo: detalles ${quality.preset.label.toLowerCase()}.` : `Rendimiento estable: detalles ${quality.preset.label.toLowerCase()}.`);
+    hud.update(currentSnapshot, {
+        fps, frameTime, inputLatency: input.lastLatency,
+        qualityLabel: quality.mode === "auto" ? `AUTO · ${quality.preset.label}` : quality.preset.label,
+        race: started ? getRaceHud() : null,
+    });
+}
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 setWeather("sun"); setTime("day"); hud.drawMap($("minimap"), track, currentSnapshot, rivals); animationFrameId = requestAnimationFrame(animate);
 function disposeGame() {
     if (appDisposed) return;
     appDisposed = true;
     cancelAnimationFrame(animationFrameId);
-    started = false;
+    started = false; paused = false;
     physics.stop();
     followCamera.setVehicleVisual(null, null);
     followCamera.setCollisionRoot(null);

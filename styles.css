@@ -67,6 +67,16 @@ body[data-quality="low"] #menu { background:#061521ee; }
 .audio-mix label { display:grid; grid-template-columns:6em 1fr 3em; align-items:center; gap:10px; margin-top:8px; }
 .audio-mix input { width:100%; accent-color:#36e0ff; }
 #raceAudio {position:absolute;top:58px;left:14px;color:white;pointer-events:auto;cursor:pointer;}
+#pauseRace {position:absolute;top:104px;left:14px;color:white;pointer-events:auto;cursor:pointer;}
+#pauseRace[hidden], #raceStatus[hidden], #pauseOverlay[hidden] {display:none;}
+#raceStatus {position:absolute;top:151px;left:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;min-width:190px;color:#e8f8ff;font-size:11px;font-variant-numeric:tabular-nums;}
+#raceStatus div {display:grid;gap:2px;}
+#raceStatus small {color:#a9d4e4;font-size:9px;letter-spacing:.1em;text-transform:uppercase;}
+#raceStatus div strong {font-size:17px;color:#fff;}
+#raceStatus #raceGap {grid-column:1/-1;color:var(--cyan);font-size:11px;}
+#pauseOverlay {position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:18px;background:#050b12b8;backdrop-filter:blur(5px);pointer-events:auto;}
+#pauseOverlay .card {text-align:center;}
+#pauseOverlay h2 {margin:0;color:var(--cyan);font-size:clamp(36px,8vw,60px);}
 #mixPanel {margin:auto;width:min(380px,94vw);background:#102332;color:white;padding:20px;}
 #mixPanel h3 {margin-top:0;}
 #mixPanel .secondary {margin-top:12px;}
@@ -108,7 +118,8 @@ body.cockpit-view #stats strong {font-size:14px;}
 .ctrl:active {background:#eee;color:#101410;}
 @media (pointer:coarse),(max-width:700px) {
     #touch {display:flex;} #help {bottom:76px;} #stats {bottom:76px;}
-    #brand {display:none;} #raceAudio {top:12px;left:10px;}
+    #brand {display:none;} #raceAudio {top:12px;left:10px;} #pauseRace {top:58px;left:10px;min-height:42px;}
+    #raceStatus {top:108px;left:10px;min-width:170px;padding:8px 10px;}
     #cameraBtn {min-height:42px;} #rearGlass {top:13%;}
 }
 @media(max-width:600px) {

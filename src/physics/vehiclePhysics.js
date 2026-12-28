@@ -1,6 +1,7 @@
 import { groundVehicle, carContact } from "./contact.js";
 import * as THREE from "three";
 import { GRAVITY, WET_GRIP } from "./roadDynamics.js";
+import { crossedFinishLine, TOTAL_LAPS } from "../data/raceProgress.js";
 
 const PHYSICS_TUNES = {
     "Kukis GT": { mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38 },
@@ -15,8 +16,8 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 export class VehiclePhysics {
-    constructor({ track, player, rivals, input, camera, particles, difficulty, onImpact, onCrash, onAudio, onToast }) {
-        this.track = track; this.player = player; this.rivals = rivals; this.input = input; this.camera = camera; this.particles = particles; this.difficulty = difficulty; this.onImpact = onImpact; this.onCrash = onCrash; this.onAudio = onAudio; this.onToast = onToast;
+    constructor({ track, player, rivals, input, camera, particles, difficulty, onImpact, onCrash, onAudio, onToast, onFinish }) {
+        this.track = track; this.player = player; this.rivals = rivals; this.input = input; this.camera = camera; this.particles = particles; this.difficulty = difficulty; this.onImpact = onImpact; this.onCrash = onCrash; this.onAudio = onAudio; this.onToast = onToast; this.onFinish = onFinish;
         this.position = new THREE.Vector3(); this.velocityVector = new THREE.Vector3(); this.velocity = 0; this.steer = 0; this.yaw = 0; this.distance = 0; this.elapsed = 0; this.lap = 1; this.previousT = 0; this.started = false; this.impactCooldown = 0; this.recovery = 0; this.lastAcceleration = 0;
     }
 
@@ -39,7 +40,9 @@ export class VehiclePhysics {
         this.player.visual.rotation.set(0, Math.PI, 0);
     }
     start() { this.reset(); this.started = true; }
-    stop() { this.started = false; this.velocityVector.set(0, 0, 0); this.velocity = 0; }
+    pause() { if (this.started) { this.started = false; this.paused = true; } }
+    resume() { if (this.paused) { this.paused = false; this.started = true; } }
+    stop() { this.started = false; this.paused = false; this.velocityVector.set(0, 0, 0); this.velocity = 0; }
     forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
     right() { return new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
     tune() { return PHYSICS_TUNES[this.player.spec.name] || PHYSICS_TUNES["Kukis GT"]; }
@@ -166,9 +169,18 @@ export class VehiclePhysics {
         this.position.y=this.player.root.position.y;
         this.lastAcceleration = (this.velocity - speedBefore) / Math.max(dt, 0.001);
         this.player.updateVisual(dt, { steer: this.steer, speed: this.velocity, braking: controls.brake || controls.handbrake, acceleration: this.lastAcceleration, elapsed: this.elapsed });
-        this.distance += Math.abs(this.velocity * dt); if (correctedRoad.t < this.previousT - 0.55 && Math.abs(this.velocity) > 5) this.lap++; this.previousT = correctedRoad.t; if (this.lap > 3) { this.lap = 1; this.onToast?.("¡Tres vueltas completadas! Sigue explorando."); }
-        this.camera.update(dt, { position: this.position, forward: this.forward(), speed: this.velocity }); return this.snapshot(correctedRoad);
+        this.distance += Math.abs(this.velocity * dt);
+        const finishedRace = crossedFinishLine(this.previousT, correctedRoad.t, this.velocity);
+        if (finishedRace) {
+            this.lap++;
+            if (this.lap <= TOTAL_LAPS) this.onToast?.(`Vuelta ${this.lap} de ${TOTAL_LAPS}.`);
+        }
+        this.previousT = correctedRoad.t;
+        this.camera.update(dt, { position: this.position, forward: this.forward(), speed: this.velocity });
+        const snapshot = this.snapshot(correctedRoad);
+        if (finishedRace && this.lap > TOTAL_LAPS) this.onFinish?.(snapshot);
+        return snapshot;
     }
 
-    snapshot(road = this.track.getRoadDistance(this.position)) { return { heading: this.yaw, speed: Math.abs(this.velocity), gear: this.velocity < 0 ? "R" : Math.min(6, 1 + Math.floor(Math.abs(this.velocity) / 13)), distance: this.distance, clock: this.elapsed, road, position: this.position, velocity: this.velocity, steer: this.steer }; }
+    snapshot(road = this.track.getRoadDistance(this.position)) { return { heading: this.yaw, speed: Math.abs(this.velocity), gear: this.velocity < 0 ? "R" : Math.min(6, 1 + Math.floor(Math.abs(this.velocity) / 13)), distance: this.distance, clock: this.elapsed, road, position: this.position, velocity: this.velocity, steer: this.steer, lap: this.lap }; }
 }

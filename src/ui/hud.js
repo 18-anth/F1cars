@@ -11,6 +11,9 @@ export class Hud {
     setText(id, text) { $(id).textContent = text; }
     showMenu(visible) { $("menu").style.display = visible ? "grid" : "none"; }
     showRaceOver(visible) { $("raceOver").style.display = visible ? "grid" : "none"; }
+    showRaceControls(visible) { $("raceStatus").hidden = !visible; $("pauseRace").hidden = !visible; }
+    setPaused(paused) { $("pauseRace").textContent = paused ? "CONTINUAR" : "PAUSAR"; $("pauseOverlay").hidden = !paused; }
+    setRaceResult(title, message) { this.setText("raceResultTitle", title); this.setText("raceResultMessage", message); }
     setGarageInfo(text) { $("garageInfo").textContent = text; }
     setTrackInfo(name, description) { $("trackInfo").textContent = `${name} · ${description}`; }
 
@@ -24,7 +27,7 @@ export class Hud {
         clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => { $("toast").style.display = "none"; }, 2200);
     }
 
-    update(snapshot, { fps, frameTime, inputLatency, qualityLabel }) {
+    update(snapshot, { fps, frameTime, inputLatency, qualityLabel, race }) {
         const now = performance.now();
         if (now - this.lastUiUpdate < 50) return;
         this.lastUiUpdate = now;
@@ -35,6 +38,12 @@ export class Hud {
         this.setText("clock", `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`);
         if (fps != null) this.setText("fps", Math.round(fps)); if (frameTime != null) this.setText("frameTime", `${Math.round(frameTime)} ms`);
         if (inputLatency != null) this.setText("inputLatency", `${Math.round(inputLatency)} ms`); if (qualityLabel) this.setText("qualityLabel", qualityLabel);
+        if (race) {
+            this.setText("racePosition", `${race.position}.º / ${race.racers}`);
+            this.setText("raceLap", `${race.lap} / ${race.totalLaps}`);
+            this.setText("raceLapsLeft", `${race.lapsLeft} ${race.lapsLeft === 1 ? "vuelta restante" : "vueltas restantes"}`);
+            this.setText("raceGap", race.gap);
+        }
     }
 
     drawMap(canvas, track, snapshot, rivals) {

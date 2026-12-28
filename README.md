@@ -33,10 +33,14 @@ También puedes servir el juego por HTTP local con cualquier servidor estático.
 Controles:
 
 - Flechas: conducir y frenar.
+- `P` o el botón **PAUSAR**: pausar/continuar la carrera.
 - `R`: recolocar el vehículo.
 - `C`: cambiar la cámara.
 - `N`: activar o pausar el ciclo día/noche.
 - `Esc`: volver al garaje.
+
+Las carreras duran tres vueltas. Durante la carrera se muestran tu posición,
+las vueltas restantes y la diferencia con el rival más cercano.
 
 ## Historial de cambios
 
