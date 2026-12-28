@@ -127,7 +127,8 @@ function updateInterior(now) {
     if (now < nextMirrorFrame) return;
     nextMirrorFrame = now + 80;
     $("revBand").value = Number($("cockpitRpm").textContent);
-    $("dashAudio").textContent = soundOn && audio.levels.music > 0 ? "Música de carrera" : "Música silenciada";
+    $("dashAudio").textContent = soundOn && audio.levels.master > 0 && audio.levels.music > 0
+        ? (audio.currentTrack?.title ?? "Sin señal") : "Música silenciada";
     $("dashTrack").textContent = track.definition.name;
     const chassis = player.root;
     mirrorCamera.position.copy(chassis.localToWorld(mirrorTarget.set(0,1.38,-1.6)));
