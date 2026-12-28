@@ -94,7 +94,7 @@ body.cockpit-view #stats {bottom:auto;top:calc(clamp(96px,12vw,168px) * .734 + 1
 body.cockpit-view #stats .panel {padding:4px 7px;}
 body.cockpit-view #stats strong {font-size:14px;}
 #cockpitFrame {--wheel-width:min(32vw,46vh);--instrument-left:calc(4vw + min(38.4vw,55.2vh));}
-#touringWheel {left:3vw;width:var(--wheel-width);bottom:-6vh;}
+#touringWheel {left:3vw;width:var(--wheel-width);bottom:1vh;}
 .touring-dash {inset:69% 0 -5%;border-top:3px solid #555954;background:linear-gradient(174deg,#434541 0%,#242725 12%,#131515 48%,#292c2a 49%,#141615 53%,#101110 85%);}
 .touring-screen {inset:8% 8% 39% var(--instrument-left);grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:1fr 1fr;gap:0 5%;padding:0 2%;border:2px solid #454742;border-bottom:4px solid #191b19;border-radius:14px;background:linear-gradient(165deg,#222620,#080a09 48%,#151715);font:clamp(11px,1vw,16px) system-ui,sans-serif;font-variant-numeric:tabular-nums;}
 .touring-screen .touring-cluster {grid-row:span 2;}

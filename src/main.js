@@ -12,7 +12,7 @@ import { CrashSequence } from "./fx/crashSequence.js";
 import { Hud } from "./ui/hud.js";
 import { AudioManager } from "./audio/audioManager.js";
 import { ResourceScope } from "./core/resourceScope.js";
-import { getRaceGapText, getRaceStandings, getStartingGridSlot, START_LINE_T, TOTAL_LAPS } from "./data/raceProgress.js";
+import { allRivalsFinished, getRaceGapText, getRaceStandings, getStartingGridSlot, getPlayerStartingT, TOTAL_LAPS } from "./data/raceProgress.js";
 
 const $ = (id) => document.getElementById(id);
 for (const circuit of TRACKS) {
@@ -39,7 +39,7 @@ applicationResources.track(skyDome);
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
 const player = createPlayerCar({ THREE, world: vehicleLayer, quality: initialQuality.level });
-const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => { const slot = getStartingGridSlot(i, track.length); return { mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: slot.t, topSpeed: 42 + i * 3, offset: slot.offset }; });
+const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => { const slot = getStartingGridSlot(i, track.length); return { mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset }; });
 installRoadLighting(THREE,player.root,1);
 for (const rival of rivals) installRoadLighting(THREE,rival.mesh,-1);
 const particles = new ParticlePool({ scene, quality: initialQuality.level }); const followCamera = new FollowCamera(camera); followCamera.setVehicleVisual(player.visual, player.cockpit); const hud = new Hud(); const crashSequence = new CrashSequence({ camera: followCamera, particles, hud });
@@ -68,7 +68,7 @@ for (const slider of document.querySelectorAll("[data-mix]")) {
 
 async function initAudio() { try { await audio.init(); audio.setEnabled(soundOn); } catch { /* audio optional */ } }
 function updateAudio(dt = 0.016) { audio.update(currentSnapshot, input.state(), dt); }
-function updateLighting() { const night = timeMode === "night" || (dayCycle && (clockHour < 6 || clockHour > 19)); const sunset = timeMode === "sunset" || (dayCycle && clockHour > 17 && clockHour < 20); const lightMode = night ? "night" : sunset ? "sunset" : "day"; if (document.body.dataset.light !== lightMode) document.body.dataset.light = lightMode; track.setNight(night); if (player.root.userData.roadBeams) player.root.userData.roadBeams.visible = night; for (const rival of rivals) { const beams = rival.mesh.userData.roadBeams; if (beams) beams.visible = night; } sun.intensity = night ? 0.18 : sunset ? 1.65 : 3; hemi.intensity = night ? 0.28 : sunset ? 0.85 : 1.65; sun.color.set(night ? 0x8da9ff : sunset ? 0xff9a61 : 0xffe4b5); scene.background.set(night ? 0x07142d : sunset ? 0xd98767 : track.definition.palette.sky); skyMaterial.color.set(night ? 0x25334e : sunset ? 0xffa16a : 0xffffff); scene.fog = scene.fog || new THREE.Fog(track.definition.palette.fog, 260, 1000); scene.fog.color.copy(scene.background); scene.fog.near = 260; scene.fog.far = 1000; renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12; sun.position.set(night ? -35 : -100, night ? 55 : 150, 70); sun.castShadow = quality.preset.shadows && !night; }
+function updateLighting() { const night = timeMode === "night" || (dayCycle && (clockHour < 6 || clockHour > 19)); const sunset = timeMode === "sunset" || (dayCycle && clockHour > 17 && clockHour < 20); const lightMode = night ? "night" : sunset ? "sunset" : "day"; if (document.body.dataset.light !== lightMode) document.body.dataset.light = lightMode; track.setNight(night); if (player.root.userData.roadBeams) player.root.userData.roadBeams.visible = night; for (const rival of rivals) { const beams = rival.mesh.userData.roadBeams; if (beams) beams.visible = night; } sun.intensity = night ? 0.18 : sunset ? 1.65 : 3; hemi.intensity = night ? 0.28 : sunset ? 0.85 : 1.65; sun.color.set(night ? 0x8da9ff : sunset ? 0xff9a61 : 0xffe4b5); scene.background.set(night ? 0x07142d : sunset ? 0xd98767 : track.definition.palette.sky); skyMaterial.color.set(night ? 0x25334e : sunset ? 0xffa16a : 0xffffff); scene.fog = scene.fog || new THREE.Fog(track.definition.palette.fog, 260, 1000); scene.fog.color.copy(scene.background); const fogRange = track.definition.fogRange; if (fogRange) { scene.fog.color.set(night ? 0x303d4a : sunset ? 0xbca69b : track.definition.palette.fog); scene.fog.near = fogRange[0]; scene.fog.far = fogRange[1]; } else { scene.fog.near = 260; scene.fog.far = 1000; } renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12; sun.position.set(night ? -35 : -100, night ? 55 : 150, 70); sun.castShadow = quality.preset.shadows && !night; }
 function setTime(mode) { timeMode = mode; clockHour = mode === "night" ? 0 : mode === "sunset" ? 18 : 12; updateLighting(); }
 function setWeather(next) { weather = next; quality.setWeather(weather); track.roadMat.roughness = weather === "rain" ? 0.24 : 0.72; track.roadMat.clearcoat = weather === "rain" ? 0.7 : 0.35; track.roadMat.clearcoatRoughness = weather === "rain" ? 0.08 : 0.3; track.roadMat.color.set(weather === "rain" ? 0x879297 : 0xffffff); hud.showToast(weather === "rain" ? "Lluvia activada: cuidado con el agarre." : "Clima soleado activado."); }
 
@@ -82,13 +82,13 @@ function getStandings(snapshot = currentSnapshot) {
 function getRaceHud() {
     const standings = getStandings();
     const position = standings.findIndex((racer) => racer.isPlayer) + 1;
-    const lap = Math.min(TOTAL_LAPS, currentSnapshot.lap ?? physics.lap);
+    const lap = Math.max(1, Math.min(TOTAL_LAPS, currentSnapshot.lap ?? physics.lap));
     return {
         position,
         racers: standings.length,
         lap,
         totalLaps: TOTAL_LAPS,
-        lapsLeft: Math.max(0, TOTAL_LAPS - lap + 1),
+        lapsLeft: Math.max(0, TOTAL_LAPS - Math.max(0, (currentSnapshot.lap ?? physics.lap) - 1)),
         gap: getRaceGapText(standings),
     };
 }
@@ -97,15 +97,17 @@ function openGarage() {
     audio.pauseEngine(); audio.startMenuMusic();
     hud.setPaused(false); hud.showRaceControls(false); hud.showRaceOver(false); hud.showMenu(true);
 }
-function finishRace(snapshot) {
+function finishRace(snapshot, playerFinished = true) {
     const standings = getStandings(snapshot);
     const position = standings.findIndex((racer) => racer.isPlayer) + 1;
     started = false; paused = false; physics.stop(); input.clear();
     audio.pauseEngine(); audio.pauseMusic();
     hud.setPaused(false); hud.showRaceControls(false); hud.showMenu(false);
     hud.setRaceResult(
-        position === 1 ? "¡VICTORIA!" : "CARRERA TERMINADA",
-        `Terminaste ${position}.º de ${standings.length} después de ${TOTAL_LAPS} vueltas.`,
+        !playerFinished ? "¡CARRERA PERDIDA!" : position === 1 ? "¡VICTORIA!" : "CARRERA TERMINADA",
+        playerFinished
+            ? `Terminaste ${position}.º de ${standings.length} después de ${TOTAL_LAPS} vueltas.`
+            : "Todos los rivales completaron las 3 vueltas antes que tú.",
     );
     hud.showRaceOver(true);
 }
@@ -148,13 +150,20 @@ function updateRivals(dt) {
     const wet = weather === "rain";
     for(const rival of rivals) {
         if (rival.mesh.userData.disposed) continue;
+        if (rival.finished) continue;
         rival.contactBrake=Math.max(0,(rival.contactBrake||0)-dt);
         const target = Math.min(rival.topSpeed, track.cornerSpeed(rival.t, wet)) * pace * (rival.contactBrake ? 0.62 : 1);
         const previous=rival.pace??target;
         rival.pace = previous + THREE.MathUtils.clamp(target - previous, -(wet ? 8 : 11) * dt, (wet ? 4 : 6) * dt);
         const previousT = rival.t;
         rival.t=(rival.t+rival.pace*dt/track.length)%1;
-        if (rival.t < previousT - 0.55 && rival.pace > 5) rival.lap++;
+        if (rival.t < previousT - 0.55 && rival.pace > 5) {
+            rival.lap++;
+            if (rival.lap > TOTAL_LAPS) {
+                rival.finished = true;
+                rival.pace = 0;
+            }
+        }
         const {p,tan}=track.moveAlong(rival.t,rival.offset);
         rival.heading=Math.atan2(tan.x,tan.z);
         rival.vx=tan.x*rival.pace; rival.vz=tan.z*rival.pace;
@@ -171,7 +180,8 @@ function resetRivals() {
     rivals.forEach((rival, index) => {
         const slot = getStartingGridSlot(index, track.length);
         rival.t = slot.t;
-        rival.lap = 1;
+        rival.lap = 0;
+        rival.finished = false;
         rival.pace = undefined;
         rival.contactBrake = 0;
         rival.offset = slot.offset;
@@ -262,6 +272,13 @@ function animate(now) {
             updateRivals(dt / steps);
             currentSnapshot = physics.update(dt / steps, weather);
             if (!started) break;
+            if (allRivalsFinished(rivals.map((rival) => ({
+                disposed: rival.mesh.userData.disposed,
+                finished: rival.finished,
+            })))) {
+                finishRace(currentSnapshot, false);
+                break;
+            }
         }
         if (started) {
             if (dayCycle) {

@@ -108,7 +108,7 @@ export class AudioManager {
         this.engineGain?.gain.setTargetAtTime(0.02 + factor * 0.18 + throttle * 0.035, now, 0.06);
         this.turboGain?.gain.setTargetAtTime(throttle * factor * 0.085, now, 0.08);
         this.windGain?.gain.setTargetAtTime(factor * factor * 0.09, now, 0.12);
-        const braking = !!(controls.brake || controls.handbrake);
+        const braking = !!((controls.brake && (snapshot.velocity || 0) >= 0) || controls.handbrake);
         if (braking && !this.lastBraking && speed > 5) this.playBrake();
         if (braking && controls.handbrake && speed > 18 && Math.abs(snapshot.steer || 0) > 0.2 && this.skidCooldown <= 0) { this.playSkid(); this.skidCooldown = 0.22; }
         this.lastBraking = braking; this.skidCooldown = Math.max(0, this.skidCooldown - dt);

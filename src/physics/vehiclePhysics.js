@@ -1,13 +1,23 @@
 import { groundVehicle, carContact } from "./contact.js";
 import * as THREE from "three";
 import { GRAVITY, WET_GRIP } from "./roadDynamics.js";
-import { crossedFinishLine, START_LINE_T, TOTAL_LAPS } from "../data/raceProgress.js";
+import { crossedFinishLine, getPlayerStartingT, TOTAL_LAPS } from "../data/raceProgress.js";
 
 const PHYSICS_TUNES = {
     "Kukis GT": { mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38 },
     "Rally X": { mass: 1320, wheelBase: 2.8, drag: 0.0028, rolling: 0.022, brake: 35 },
     "Retro 68": { mass: 1080, wheelBase: 2.5, drag: 0.0032, rolling: 0.026, brake: 32 },
 };
+const REVERSE_ENGAGE_SPEED = 0.5;
+
+export function getDriveForces(controls, speed, acceleration, brakeForce) {
+    const reversing = controls.brake && speed <= REVERSE_ENGAGE_SPEED;
+    return {
+        drive: controls.brake ? (reversing ? -acceleration * 0.55 : 0) : controls.throttle ? acceleration : 0,
+        braking: controls.brake && !reversing ? brakeForce : controls.handbrake ? 13 : 0,
+        reversing,
+    };
+}
 
 function dampAngle(current, target, lambda, dt) {
     let delta = (target - current + Math.PI) % (Math.PI * 2) - Math.PI;
@@ -24,13 +34,13 @@ export class VehiclePhysics {
     setTrack(track) { this.track = track; this.reset(); }
     reset() {
         this.player.clearDamage();
-        const startT = START_LINE_T;
+        const startT = getPlayerStartingT(this.track.length);
         const { p, tan } = this.track.trackFrame(startT);
         this.position.copy(p);
         this.velocityVector.set(0, 0, 0);
         this.velocity = this.steer = this.distance = this.elapsed = this.lastAcceleration = 0;
         this.impactCooldown = this.recovery = 0;
-        this.lap = 1;
+        this.lap = 0;
         this.previousT = startT;
         this.yaw = Math.atan2(tan.x, tan.z);
         this.player.root.position.copy(p);
@@ -132,8 +142,7 @@ export class VehiclePhysics {
         const shoulderGrip = onShoulder ? (spec.name === "Rally X" ? 0.90 : 0.70) : 1;
         const grip = GRAVITY * spec.grip * shoulderGrip * (wet ? WET_GRIP : 1) / Math.sqrt(slopeSquared);
 
-        const drive = controls.throttle ? spec.acc : 0;
-        const braking = controls.brake ? tune.brake : controls.handbrake ? 13 : 0;
+        const { drive, braking, reversing } = getDriveForces(controls, speedBefore, spec.acc, tune.brake);
         const resistance = braking + GRAVITY * tune.rolling;
         const opposing = THREE.MathUtils.clamp(speedBefore / dt + drive + downhill, -resistance, resistance);
         let longitudinal = THREE.MathUtils.clamp(drive - opposing, -grip, grip);
@@ -155,7 +164,7 @@ export class VehiclePhysics {
         const yawLimit = THREE.MathUtils.lerp(1.35, 0.65, THREE.MathUtils.smoothstep(speed, 9, 30));
         const yawRate = Math.min(speed * Math.tan(0.36) / tune.wheelBase, yawLimit);
         this.yaw += this.steer * Math.sign(speedBefore) * yawRate * dt;
-        const drag = THREE.MathUtils.clamp(tune.drag * this.velocityVector.length(), 0, 0.22); this.velocityVector.multiplyScalar(1 - drag * dt); const maxSpeed = spec.max * (wet ? 0.9 : 1); if (this.velocityVector.length() > maxSpeed) this.velocityVector.setLength(maxSpeed);
+        const drag = THREE.MathUtils.clamp(tune.drag * this.velocityVector.length(), 0, 0.22); this.velocityVector.multiplyScalar(1 - drag * dt); const maxSpeed = reversing ? 10 : spec.max * (wet ? 0.9 : 1); if (this.velocityVector.length() > maxSpeed) this.velocityVector.setLength(maxSpeed);
         this.position.addScaledVector(this.velocityVector, dt);
         if (onShoulder) this.velocityVector.multiplyScalar(1 - (spec.name === "Rally X" ? 0.12 : 0.26) * dt);
         else if (wet) this.velocityVector.multiplyScalar(1 - 0.018 * dt);
@@ -168,7 +177,7 @@ export class VehiclePhysics {
         groundVehicle(this.player.root,this.player.wheels,this.track,correctedRoad.t,this.yaw,-1);
         this.position.y=this.player.root.position.y;
         this.lastAcceleration = (this.velocity - speedBefore) / Math.max(dt, 0.001);
-        this.player.updateVisual(dt, { steer: this.steer, speed: this.velocity, braking: controls.brake || controls.handbrake, acceleration: this.lastAcceleration, elapsed: this.elapsed });
+        this.player.updateVisual(dt, { steer: this.steer, speed: this.velocity, braking: controls.handbrake || (controls.brake && !reversing), acceleration: this.lastAcceleration, elapsed: this.elapsed });
         this.distance += Math.abs(this.velocity * dt);
         const finishedRace = crossedFinishLine(this.previousT, correctedRoad.t, this.velocity);
         if (finishedRace) {

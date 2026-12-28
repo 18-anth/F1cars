@@ -1,10 +1,15 @@
 export const TOTAL_LAPS = 3;
-export const START_LINE_T = 0.01;
+const PLAYER_GRID_GAP = 3;
+const GRID_ROW_SPACING = 6;
+
+export function getPlayerStartingT(trackLength) {
+    return 1 - PLAYER_GRID_GAP / trackLength;
+}
 
 export function getStartingGridSlot(index, trackLength) {
     const row = Math.floor(index / 2) + 1;
     return {
-        t: Math.max(0.001, START_LINE_T - row * 6 / trackLength),
+        t: 1 - (PLAYER_GRID_GAP + row * GRID_ROW_SPACING) / trackLength,
         offset: index % 2 === 0 ? -3 : 3,
     };
 }
@@ -14,7 +19,7 @@ export function crossedFinishLine(previousT, currentT, forwardSpeed) {
 }
 
 function progress(racer) {
-    return Math.max(0, racer.lap - 1) + racer.t;
+    return racer.lap - 1 + racer.t;
 }
 
 export function getRaceStandings(player, rivals) {
@@ -35,4 +40,9 @@ export function getRaceGapText(standings) {
     return position === 0
         ? `Ventaja de ${gap.toFixed(1)} vueltas`
         : `A ${gap.toFixed(1)} vueltas del P${position}`;
+}
+
+export function allRivalsFinished(rivals) {
+    const activeRivals = rivals.filter((rival) => !rival.disposed);
+    return activeRivals.length > 0 && activeRivals.every((rival) => rival.finished);
 }

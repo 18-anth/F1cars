@@ -35,13 +35,16 @@ Controles:
 - Flechas: conducir y frenar.
 - `Espacio`, `P` o el botón **PAUSAR**: pausar/continuar la carrera.
 - `Mayús`: freno de mano.
+- Flecha abajo: frena; mantenla pulsada al detenerte para ir marcha atrás.
 - `R`: recolocar el vehículo.
 - `C`: cambiar la cámara.
 - `N`: activar o pausar el ciclo día/noche.
 - `Esc`: volver al garaje.
 
-Las carreras duran tres vueltas. Durante la carrera se muestran tu posición,
-las vueltas restantes y la diferencia con el rival más cercano.
+Las carreras duran tres vueltas. Todos salen detrás de la línea de meta. Durante
+la carrera se muestran tu posición, las vueltas restantes y la diferencia con
+el rival más cercano. Si todos los rivales terminan antes que tú, la carrera
+finaliza y quedas fuera.
 
 ## Historial de cambios
 

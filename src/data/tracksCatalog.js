@@ -62,6 +62,7 @@ export const TRACKS = [
         label: "experta",
         description: "Sube por dos horquillas hasta la cumbre. Tras el rasante, la bajada alarga la frenada antes de volver al valle.",
         width: 14,
+        fogRange: [25, 240],
         palette: { sky: 0xa5b4c0, fog: 0xb8c3c7, ground: 0x344535, road: 0x393a3b },
         points: [
             [-150, 1, 100], [-70, 4, 118], [67, 12, 118], [119, 17, 108],
