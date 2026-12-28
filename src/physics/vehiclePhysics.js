@@ -1,3 +1,4 @@
+import { groundVehicle, carContact } from "./contact.js";
 import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 
 const GRAVITY = 9.81;
@@ -20,7 +21,7 @@ export class VehiclePhysics {
     }
 
     setTrack(track) { this.track = track; this.reset(); }
-    reset() { this.position.copy(this.track.trackPoint(0.01, 0, 0.025)); this.velocityVector.set(0, 0, 0); this.velocity = 0; this.steer = 0; this.yaw = Math.atan2(this.track.route.getTangentAt(0.01).x, this.track.route.getTangentAt(0.01).z); this.distance = 0; this.elapsed = 0; this.lap = 1; this.previousT = 0; this.impactCooldown = 0; this.recovery = 0; this.player.root.position.copy(this.position); this.player.root.rotation.y = this.yaw; this.player.visual.position.y = 0; this.player.visual.rotation.set(0, Math.PI, 0); }
+    reset() { this.player.clearDamage(); this.position.copy(this.track.trackPoint(0.01, 0, 0.025)); this.velocityVector.set(0, 0, 0); this.velocity = 0; this.steer = 0; this.yaw = Math.atan2(this.track.route.getTangentAt(0.01).x, this.track.route.getTangentAt(0.01).z); this.distance = 0; this.elapsed = 0; this.lap = 1; this.previousT = 0; this.impactCooldown = 0; this.recovery = 0; this.player.root.position.copy(this.position); this.player.root.rotation.y = this.yaw; this.player.visual.position.y = 0; this.player.visual.rotation.set(0, Math.PI, 0); }
     start() { this.reset(); this.started = true; }
     stop() { this.started = false; this.velocityVector.set(0, 0, 0); this.velocity = 0; }
     forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
@@ -30,17 +31,17 @@ export class VehiclePhysics {
 
     impact(position, normal, speed, kind = "wall") {
         if (this.impactCooldown > 0) return;
-        const incoming = Math.max(Math.abs(speed), this.velocityVector.length()), approach = Math.abs(this.velocityVector.dot(normal)), relativeSpeed = kind === "rival" ? incoming + 12 : incoming, strong = relativeSpeed >= 46 || (relativeSpeed >= 31 && approach >= 0.62);
+        const incoming = kind === "rival" ? speed : Math.max(Math.abs(speed), this.velocityVector.length()), approach = Math.abs(this.velocityVector.dot(normal)), relativeSpeed = incoming, strong = relativeSpeed >= 46 || (relativeSpeed >= 31 && approach >= 0.62);
         this.impactCooldown = strong ? 0.28 : 0.16; this.recovery = strong ? 0.82 : 0.28;
-        const reflected = this.velocityVector.clone().sub(normal.clone().multiplyScalar(2 * this.velocityVector.dot(normal))); this.velocityVector.copy(reflected);
-        const reflectedDirection = this.velocityVector.lengthSq() > 0.01 ? this.velocityVector.clone().normalize() : normal.clone(); this.yaw = Math.atan2(reflectedDirection.x, reflectedDirection.z);
-        const tangential = 1 - approach, spinSign = Math.sign(this.steer || normal.x || 1); this.yaw += spinSign * tangential * (strong ? 0.34 : 0.14);
-        const restitution = kind === "rival" ? (strong ? 0.58 : 0.72) : (strong ? 0.34 : 0.58); this.velocityVector.multiplyScalar(restitution * (strong ? 0.78 : 0.88));
-        if (this.velocityVector.length() < (strong ? 7 : 3)) this.velocityVector.copy(this.forward()).multiplyScalar(strong ? 7 : 3);
-        this.position.addScaledVector(normal, strong ? 1.05 : 0.55); this.syncSpeed();
+        const normalSpeed = this.velocityVector.dot(normal);
+        this.velocityVector.addScaledVector(normal, -normalSpeed);
+        this.velocityVector.multiplyScalar(strong ? 0.22 : 0.75);
+        if (this.velocityVector.dot(this.forward()) < 0.4) this.velocityVector.set(0, 0, 0);
+        this.player.showDamage(strong, position);
+        this.syncSpeed();
         const strength = strong ? Math.min(0.52, 0.24 + incoming / 150) : Math.min(0.18, 0.05 + incoming / 300);
         this.onAudio?.({ type: "impact", position, normal, speed: incoming, strong, kind }); if (this.onCrash) this.onCrash({ position, normal, speed: incoming, strong, kind }); else this.particles?.emitImpact(position, normal, incoming, strong); this.onImpact?.(strength, normal, strong);
-        this.onToast?.(strong ? "¡CHOQUE FUERTE! Rebote y recuperación." : kind === "rival" ? "¡Toque! Desvío controlado." : "¡Roce! El coche recupera la trazada.");
+        this.onToast?.(strong ? "¡CHOQUE FUERTE! Carrocería dañada." : kind === "rival" ? "¡Toque! Desvío controlado." : "¡Roce! El coche recupera la trazada.");
     }
 
     collideWithTrack(road) {
@@ -50,8 +51,20 @@ export class VehiclePhysics {
     }
 
     collideWithRivals() {
-        if (this.impactCooldown > 0) return;
-        for (const rival of this.rivals) { const dx = this.position.x - rival.mesh.position.x, dz = this.position.z - rival.mesh.position.z, distance = Math.hypot(dx, dz); if (distance > 3.5 || distance < 0.001) continue; const normal = new THREE.Vector3(dx / distance, 0, dz / distance), point = this.position.clone().lerp(rival.mesh.position, 0.5); point.y += 0.55; this.position.addScaledVector(normal, 3.6 - distance); this.impact(point, normal, this.velocity, "rival"); break; }
+        for (const rival of this.rivals) {
+            const p=rival.mesh.position;
+            const contact=carContact(this.position.x-p.x,this.position.z-p.z,this.yaw,rival.heading);
+            if (!contact || Math.abs(this.position.y-p.y)>2) continue;
+            const normal=new THREE.Vector3(contact.x,0,contact.z);
+            const closing=(rival.vx-this.velocityVector.x)*normal.x+(rival.vz-this.velocityVector.z)*normal.z;
+            const point=this.position.clone().lerp(p,.5); point.y+=.55;
+            this.position.addScaledVector(normal,contact.depth+.001);
+            if (closing<=0) continue;
+            this.impact(point,normal,closing,"rival");
+            const relative=(rival.vx-this.velocityVector.x)*normal.x+(rival.vz-this.velocityVector.z)*normal.z;
+            this.velocityVector.addScaledVector(normal,Math.max(0,relative));
+            rival.contactBrake=.55;
+        }
     }
 
     update(dt, weather = "sun") {
@@ -61,12 +74,20 @@ export class VehiclePhysics {
         const normalForce = tune.mass * GRAVITY * Math.max(0.35, Math.cos(grade)); const surfaceGrip = wet ? 0.72 : 1; const weightTransfer = THREE.MathUtils.clamp(this.lastAcceleration * 0.018, -0.22, 0.22); const tractionLimit = normalForce * spec.grip * surfaceGrip * (1 - weightTransfer * 0.2);
         const throttleForce = controls.throttle ? tune.mass * spec.acc : 0; const brakeForce = controls.brake ? tune.mass * tune.brake : controls.handbrake ? tune.mass * 13 : 0; const sign = Math.sign(speedBefore || 1); const rollingForce = sign * tune.mass * tune.rolling; const gravityForce = -tune.mass * GRAVITY * Math.sin(grade); const aeroForce = -sign * tune.drag * speedBefore * speedBefore; const requestedForce = throttleForce - sign * brakeForce - rollingForce + gravityForce + aeroForce; const longitudinalForce = THREE.MathUtils.clamp(requestedForce, -tractionLimit, tractionLimit);
         this.velocityVector.addScaledVector(forward, longitudinalForce / tune.mass * dt);
+        if (!controls.throttle && speedBefore >= -0.01 && this.velocityVector.dot(forward) < 0) {
+            this.velocityVector.addScaledVector(forward, -this.velocityVector.dot(forward));
+        }
         const inputSteer = (controls.left ? 1 : 0) - (controls.right ? 1 : 0); this.steer = THREE.MathUtils.damp(this.steer, inputSteer, controls.handbrake ? 8 : 5.2, dt); const speedFactor = THREE.MathUtils.clamp(Math.abs(speedBefore) / 18, 0, 1); this.yaw += this.steer * speedFactor * dt * (speedBefore >= 0 ? 1 : -1) * Math.min(1.55, Math.abs(speedBefore) / tune.wheelBase) * 0.42;
         const lateralSpeed = this.velocityVector.dot(right); const lateralForce = THREE.MathUtils.clamp(-lateralSpeed * tune.mass * (wet ? 4.2 : 6.5) * spec.grip, -tractionLimit, tractionLimit); this.velocityVector.addScaledVector(right, lateralForce / tune.mass * dt);
         const drag = THREE.MathUtils.clamp(tune.drag * this.velocityVector.length(), 0, 0.22); this.velocityVector.multiplyScalar(1 - drag * dt); const maxSpeed = spec.max * (wet ? 0.9 : 1); if (this.velocityVector.length() > maxSpeed) this.velocityVector.setLength(maxSpeed);
         this.syncSpeed(); this.position.addScaledVector(this.velocityVector, dt); const road = this.track.getRoadDistance(this.position); this.collideWithTrack(road); this.syncSpeed(); if (road.d > 10) this.velocityVector.multiplyScalar(Math.max(0, 1 - (spec.name === "Rally X" ? 0.12 : 0.26) * dt)); else if (wet) this.velocityVector.multiplyScalar(1 - 0.018 * dt); this.collideWithRivals();
         const correctedRoad = this.track.getRoadDistance(this.position); if (this.recovery > 0.2 && Math.abs(this.velocity) < 34) { const recoveryTangent = this.track.route.getTangentAt(correctedRoad.t); this.yaw = dampAngle(this.yaw, Math.atan2(recoveryTangent.x, recoveryTangent.z), 1.8, dt); }
-        this.syncSpeed(); this.position.y = correctedRoad.y - 0.02; this.player.root.position.copy(this.position); this.player.root.rotation.y = this.yaw; this.lastAcceleration = (this.velocity - speedBefore) / Math.max(dt, 0.001); this.player.updateVisual(dt, { steer: this.steer, speed: this.velocity, braking: controls.brake || controls.handbrake, acceleration: this.lastAcceleration, elapsed: this.elapsed });
+        this.syncSpeed();
+        this.player.root.position.copy(this.position);
+        groundVehicle(this.player.root,this.player.wheels,this.track,correctedRoad.t,this.yaw,-1);
+        this.position.y=this.player.root.position.y;
+        this.lastAcceleration = (this.velocity - speedBefore) / Math.max(dt, 0.001);
+        this.player.updateVisual(dt, { steer: this.steer, speed: this.velocity, braking: controls.brake || controls.handbrake, acceleration: this.lastAcceleration, elapsed: this.elapsed });
         this.distance += Math.abs(this.velocity * dt); if (correctedRoad.t < this.previousT - 0.55 && Math.abs(this.velocity) > 5) this.lap++; this.previousT = correctedRoad.t; if (this.lap > 3) { this.lap = 1; this.onToast?.("¡Tres vueltas completadas! Sigue explorando."); }
         this.camera.update(dt, { position: this.position, forward: this.forward(), speed: this.velocity }); return this.snapshot(correctedRoad);
     }

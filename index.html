@@ -24,6 +24,7 @@
         </div>
         <div id="centerMsg"></div>
         <button id="cameraBtn" class="panel" type="button">CAM: PERSECUCIÓN</button>
+        <button id="raceAudio" class="panel" popovertarget="mixPanel">Audio</button>
         <div id="impactFlash" aria-hidden="true"></div>
         <div id="help" class="panel">
             W / ↑ acelerar · S / ↓ frenar/reversa<br />A D / ← → dirección · ESPACIO freno de mano<br />
@@ -46,6 +47,9 @@
                 <div><label>VEHÍCULO</label><select id="carSelect">
                     <option value="sport">Kukis GT · Deportivo</option><option value="rally">Rally X · Todoterreno</option>
                     <option value="classic">Retro 68 · Clásico</option>
+                    <option value="corolla">Toyota Corolla Hatchback</option>
+                    <option value="gtr">Nissan GT-R R35</option>
+                    <option value="supra">Toyota GR Supra A90</option>
                 </select></div>
                 <div><label>CLIMA</label><select id="weather"><option value="sun">Soleado</option><option value="rain">Lluvia</option></select></div>
                 <div><label>HORA</label><select id="timeMode"><option value="day">Día</option><option value="sunset" selected>Atardecer</option><option value="night">Noche</option></select></div>
@@ -56,6 +60,7 @@
                 </select><p class="quality-note">AUTO ajusta adornos y partículas antes de afectar a los controles.</p></div>
             </div>
             <div id="trackInfo">Urban Sprint · Circuito urbano rápido.</div>
+            <button class="secondary" popovertarget="mixPanel">Mezclar audio</button>
             <div id="garageInfo">Deportivo equilibrado · aceleración y velocidad punta.</div>
             <div class="row"><button class="secondary" id="prevCar">◀ Vehículo</button><button class="secondary" id="nextCar">Vehículo ▶</button>
                 <button class="secondary" id="soundBtn">🔊 Sonido: activado</button></div>
@@ -65,11 +70,30 @@
         </div>
     </div>
 
+    <section id="mixPanel" class="panel audio-mix" popover aria-label="Mezcla de audio">
+        <h3>Mezcla de audio</h3>
+        <label>General <input type="range" data-mix="master" min="0" max="100" value="72"><output>72%</output></label>
+                <label>Música <input type="range" data-mix="music" min="0" max="100" value="25"><output>25%</output></label>
+                <label>Motor <input type="range" data-mix="engine" min="0" max="100" value="55"><output>55%</output></label>
+                <label>Ambiente <input type="range" data-mix="ambience" min="0" max="100" value="16"><output>16%</output></label>
+        <label>Efectos <input type="range" data-mix="sfx" min="0" max="100" value="82"><output>82%</output></label>
+        <button class="secondary" id="mixMute">Silenciar</button>
+        <button class="secondary" popovertarget="mixPanel" popovertargetaction="hide">Cerrar</button>
+    </section>
     <div id="cockpitFrame" aria-hidden="true">
-        <div class="cockpit-halo"></div>
-        <div class="cockpit-mirror cockpit-mirror-left"></div><div class="cockpit-mirror cockpit-mirror-right"></div>
-        <div class="cockpit-dash"></div>
-        <div class="cockpit-display"><span class="cockpit-gear" id="cockpitGear">1</span><span><b id="cockpitSpeed">0</b><small> KM/H</small></span><span><b id="cockpitRpm">900</b><small> RPM</small></span></div>
+        <canvas id="rearGlass" width="224" height="56"></canvas>
+        <div class="touring-dash">
+            <div class="touring-screen">
+                <div class="touring-cluster"><small>RPM</small><meter id="revBand" min="0" max="9000" value="900"></meter>
+                    <div><strong id="cockpitSpeed">0</strong> km/h <b id="cockpitGear">1</b></div>
+                    <span id="cockpitRpm">900</span> rpm
+                </div>
+                <canvas id="dashMap" width="300" height="220"></canvas>
+                <div class="touring-media"><small>AUDIO</small><strong id="dashAudio"></strong><span id="dashTrack"></span></div>
+            </div>
+            <div class="touring-vents"></div>
+        </div>
+        <img id="touringWheel" src="./assets/cockpit-wheel.svg" alt="">
     </div>
 
     <div id="raceOver"><div class="card"><h2>¡CARRERA<br />PERDIDA!</h2>

@@ -13,7 +13,7 @@ export class FollowCamera {
     }
 
     setVehicleVisual(visual, cockpit = null) { this.vehicleVisual = visual; this.cockpit = cockpit; this.applyVisibility(); }
-    applyVisibility() { if (this.vehicleVisual) this.vehicleVisual.visible = this.mode !== 2; if (this.cockpit) this.cockpit.visible = this.mode === 2; document.body.classList.toggle("cockpit-view", this.mode === 2); }
+    applyVisibility() { if (this.vehicleVisual) this.vehicleVisual.visible = this.mode !== 2; if (this.cockpit) this.cockpit.visible = false; document.body.classList.toggle("cockpit-view", this.mode === 2); }
     toggle() { this.mode = (this.mode + 1) % 3; this.applyVisibility(); return this.mode; }
     label() { return ["persecución", "cercana", "cockpit"][this.mode]; }
     setCollisionRoot(root) { this.collisionRoot = root; }
@@ -46,6 +46,16 @@ export class FollowCamera {
         const targetFov = (this.mode === 2 ? 82 : this.baseFov) + speedFactor * 4 + this.fovPunch;
         this.fovPunch = THREE.MathUtils.damp(this.fovPunch, 0, 9, dt); this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 7, dt); this.camera.updateProjectionMatrix();
         const cockpit = this.mode === 2, back = this.mode === 0 ? 9.1 : 5.4, height = this.mode === 0 ? 3.8 : 2.8;
+        if (cockpit && this.cockpit) {
+            const chassis = this.cockpit.parent;
+            this.camera.position.copy(chassis.localToWorld(this.tmpDesired.set(0.32,1.27,-0.16)));
+            this.camera.up.set(0,1,0).applyQuaternion(chassis.quaternion);
+            this.camera.lookAt(chassis.localToWorld(this.tmpTarget.set(0.32,1.1,22)));
+            this.impactTime = Math.max(0,this.impactTime-dt);
+            this.shakeTime = Math.max(0,this.shakeTime-dt);
+            return;
+        }
+        this.camera.up.set(0,1,0);
         const target = this.tmpTarget.set(position.x, position.y + (cockpit ? 1.28 : 1.05), position.z);
         const desired = cockpit
             ? this.tmpDesired.set(position.x + this.smoothedForward.x * 0.48 - this.tmpRight.x * 0.18, position.y + 1.25, position.z + this.smoothedForward.z * 0.48 - this.tmpRight.z * 0.18)

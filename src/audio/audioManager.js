@@ -1,20 +1,28 @@
 export class AudioManager {
     constructor() {
+        this.levels = { master:0.72, sfx:0.82, music: 0.25, engine: 0.55, ambience: 0.16 };
         this.context = null; this.master = null; this.musicBus = null; this.engineBus = null; this.sfxBus = null; this.ambienceBus = null;
         this.buffers = {}; this.musicSource = null; this.engineSource = null; this.engineOscillator = null; this.engineHarmonic = null; this.engineGain = null;
         this.turboSource = null; this.turboGain = null; this.windSource = null; this.windGain = null; this.enabled = true; this.lastGear = null; this.lastBraking = false; this.skidCooldown = 0; this.loaded = false;
+    }
+
+    setVolume(channel, level) {
+        if (!Object.hasOwn(this.levels, channel) || !Number.isFinite(level)) return;
+        this.levels[channel] = Math.max(0, Math.min(1, level));
+        const bus = channel === "master" ? this.master : this[channel + "Bus"];
+        if (bus) bus.gain.setTargetAtTime(channel === "master" && !this.enabled ? 0 : this.levels[channel], this.context.currentTime, 0.035);
     }
 
     async init() {
         if (!this.context) {
             const Context = window.AudioContext || window.webkitAudioContext; if (!Context) return false;
             this.context = new Context();
-            this.master = this.context.createGain(); this.master.gain.value = 0.72;
+            this.master = this.context.createGain(); this.master.gain.value = this.enabled ? this.levels.master : 0;
             const compressor = this.context.createDynamicsCompressor(); compressor.threshold.value = -18; compressor.knee.value = 12; compressor.ratio.value = 4; compressor.attack.value = 0.006; compressor.release.value = 0.18;
-            this.musicBus = this.context.createGain(); this.musicBus.gain.value = 0.34;
-            this.engineBus = this.context.createGain(); this.engineBus.gain.value = 0.76;
-            this.sfxBus = this.context.createGain(); this.sfxBus.gain.value = 0.82;
-            this.ambienceBus = this.context.createGain(); this.ambienceBus.gain.value = 0.2;
+            this.musicBus = this.context.createGain(); this.musicBus.gain.value = this.levels.music;
+            this.engineBus = this.context.createGain(); this.engineBus.gain.value = this.levels.engine;
+            this.sfxBus = this.context.createGain(); this.sfxBus.gain.value = this.levels.sfx;
+            this.ambienceBus = this.context.createGain(); this.ambienceBus.gain.value = this.levels.ambience;
             this.musicBus.connect(this.master); this.engineBus.connect(this.master); this.sfxBus.connect(this.master); this.ambienceBus.connect(this.master); this.master.connect(compressor); compressor.connect(this.context.destination);
             await this.loadBuffers(); this.buildEngineLayers();
         }
@@ -51,7 +59,7 @@ export class AudioManager {
     startRaceMusic() { this.fadeMusic("race"); this.playLaunch(); }
     pauseEngine() { if (!this.context) return; const now = this.context.currentTime; this.engineGain?.gain.setTargetAtTime(0, now, 0.08); this.turboGain?.gain.setTargetAtTime(0, now, 0.08); this.windGain?.gain.setTargetAtTime(0, now, 0.08); }
 
-    setEnabled(value) { this.enabled = value; if (this.master && this.context) this.master.gain.setTargetAtTime(value ? 0.72 : 0, this.context.currentTime, 0.04); }
+    setEnabled(value) { this.enabled = value; if (this.master && this.context) this.master.gain.setTargetAtTime(value ? this.levels.master : 0, this.context.currentTime, 0.04); }
 
     update(snapshot, controls, dt = 0.016) {
         if (!this.context || !this.enabled) return;
@@ -78,7 +86,7 @@ export class AudioManager {
     }
 
     playLaunch() { this.tone({ frequency: 110, endFrequency: 620, duration: 0.32, type: "sawtooth", volume: 0.08 }); setTimeout(() => this.tone({ frequency: 640, endFrequency: 180, duration: 0.16, type: "square", volume: 0.045 }), 260); }
-    playGearChange(gear) { this.tone({ frequency: 220 + Number(gear || 1) * 20, endFrequency: 90, duration: 0.07, type: "square", volume: 0.055 }); }
+    playGearChange(gear) { this.tone({ frequency: 220 + (Number(gear) || 1) * 20, endFrequency: 90, duration: 0.07, type: "square", volume: 0.055 }); }
     playBrake() { this.tone({ frequency: 880, endFrequency: 260, duration: 0.22, type: "sawtooth", volume: 0.045 }); }
     playSkid() { this.tone({ frequency: 1700, endFrequency: 520, duration: 0.16, type: "square", volume: 0.018 }); }
     playImpact(strong = false) { this.tone({ frequency: strong ? 92 : 150, endFrequency: 34, duration: strong ? 0.42 : 0.2, type: "sawtooth", volume: strong ? 0.18 : 0.09 }); this.tone({ frequency: 720, endFrequency: 120, duration: 0.08, type: "square", volume: strong ? 0.08 : 0.035 }); }

@@ -1,10 +1,11 @@
+import { groundVehicle } from "./physics/contact.js";
 import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 import { getTrackDefinition } from "./data/tracksCatalog.js";
 import { getInitialQuality, QualityManager } from "./config/quality.js";
 import { InputManager } from "./core/input.js";
 import { FollowCamera } from "./core/camera.js";
 import { createTrack } from "./world/track.js";
-import { CAR_SPECS, createPlayerCar, createRivalCar } from "./entities/car.js";
+import { CAR_SPECS, installRoadLighting, brakeGlow, createPlayerCar, createRivalCar } from "./entities/car.js";
 import { VehiclePhysics } from "./physics/vehiclePhysics.js";
 import { ParticlePool } from "./fx/particles.js";
 import { CrashSequence } from "./fx/crashSequence.js";
@@ -30,27 +31,68 @@ const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.colorSpace = T
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
 const player = createPlayerCar({ THREE, world: vehicleLayer, quality: initialQuality.level });
-const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => ({ mesh: createRivalCar({ THREE, world: vehicleLayer, color, quality: initialQuality.level }), t: 0.18 + i * 0.17, speed: 0.035 + i * 0.004, offset: i % 2 ? 3.2 : -3.2 }));
+const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => ({ mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: 0.18 + i * 0.17, speed: 0.035 + i * 0.004, offset: i % 2 ? 3.2 : -3.2 }));
+const headlamps=[installRoadLighting(THREE,player.root,1),...rivals.map(r=>installRoadLighting(THREE,r.mesh,-1))];
 const particles = new ParticlePool({ scene, quality: initialQuality.level }); const followCamera = new FollowCamera(camera); followCamera.setVehicleVisual(player.visual, player.cockpit); const hud = new Hud(); const crashSequence = new CrashSequence({ camera: followCamera, particles, hud });
 let weather = "sun", timeMode = "day", clockHour = 12, dayCycle = false, started = false, soundOn = true; let currentSnapshot = { speed: 0, gear: 1, distance: 0, clock: 0, position: new THREE.Vector3(), steer: 0 };
 const audio = new AudioManager();
-let audioGain = null;
+$("mixPanel").addEventListener("keydown",event=>event.stopPropagation());
+$("mixPanel").addEventListener("toggle",()=>input.clear());
+$("mixMute").onclick=()=>$("soundBtn").click();
+for (const slider of document.querySelectorAll("[data-mix]")) {
+    const channel = slider.dataset.mix;
+    const storageKey = "f1.audio." + channel;
+    try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved !== null && Number.isFinite(Number(saved))) slider.value = saved;
+    } catch { /* Storage is optional. */ }
+    function applyVolume() {
+        audio.setVolume(channel, slider.valueAsNumber / 100);
+        slider.nextElementSibling.value = slider.value + "%";
+    }
+    applyVolume();
+    slider.addEventListener("input", () => {
+        applyVolume();
+        try { localStorage.setItem(storageKey, slider.value); } catch { /* Private browsing. */ }
+    });
+}
 
 async function initAudio() { try { await audio.init(); audio.setEnabled(soundOn); } catch { /* audio optional */ } }
-function updateAudio(dt = 0.016) { audio.setEnabled(soundOn); audio.update(currentSnapshot, input.state(), dt); }
-function updateLighting() { const night = timeMode === "night" || (dayCycle && (clockHour < 6 || clockHour > 19)); const sunset = timeMode === "sunset" || (dayCycle && clockHour > 17 && clockHour < 20); sun.intensity = night ? 0.18 : sunset ? 1.65 : 3; hemi.intensity = night ? 0.28 : sunset ? 0.85 : 1.65; sun.color.set(night ? 0x8da9ff : sunset ? 0xff9a61 : 0xffe4b5); scene.background.set(night ? 0x07142d : sunset ? 0xd98767 : track.definition.palette.sky); skyMaterial.color.set(night ? 0x25334e : sunset ? 0xffa16a : 0xffffff); scene.fog = scene.fog || new THREE.Fog(track.definition.palette.fog, 260, 1000); scene.fog.color.copy(scene.background); scene.fog.near = 260; scene.fog.far = 1000; renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12; sun.position.set(night ? -35 : -100, night ? 55 : 150, 70); sun.castShadow = quality.preset.shadows && !night; }
+function updateAudio(dt = 0.016) { audio.update(currentSnapshot, input.state(), dt); }
+function updateLighting() { const night = timeMode === "night" || (dayCycle && (clockHour < 6 || clockHour > 19)); const sunset = timeMode === "sunset" || (dayCycle && clockHour > 17 && clockHour < 20); track.setNight(night); for(const beams of headlamps) beams.visible=night; sun.intensity = night ? 0.18 : sunset ? 1.65 : 3; hemi.intensity = night ? 0.28 : sunset ? 0.85 : 1.65; sun.color.set(night ? 0x8da9ff : sunset ? 0xff9a61 : 0xffe4b5); scene.background.set(night ? 0x07142d : sunset ? 0xd98767 : track.definition.palette.sky); skyMaterial.color.set(night ? 0x25334e : sunset ? 0xffa16a : 0xffffff); scene.fog = scene.fog || new THREE.Fog(track.definition.palette.fog, 260, 1000); scene.fog.color.copy(scene.background); scene.fog.near = 260; scene.fog.far = 1000; renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12; sun.position.set(night ? -35 : -100, night ? 55 : 150, 70); sun.castShadow = quality.preset.shadows && !night; }
 function setTime(mode) { timeMode = mode; clockHour = mode === "night" ? 0 : mode === "sunset" ? 18 : 12; updateLighting(); }
 function setWeather(next) { weather = next; quality.setWeather(weather); track.roadMat.roughness = weather === "rain" ? 0.24 : 0.72; track.roadMat.clearcoat = weather === "rain" ? 0.7 : 0.35; track.roadMat.clearcoatRoughness = weather === "rain" ? 0.08 : 0.3; track.roadMat.color.set(weather === "rain" ? 0x879297 : 0xffffff); hud.showToast(weather === "rain" ? "Lluvia activada: cuidado con el agarre." : "Clima soleado activado."); }
 
 let physics;
-function startRace() { initAudio(); if (audioContext?.state === "suspended") audioContext.resume(); hud.showRaceOver(false); hud.showMenu(false); physics.start(); started = true; setWeather($("weather").value); setTime($("timeMode").value); hud.showToast("¡A correr! Busca tu línea y compite por el circuito."); }
-function handleAction(action) { if (action === "reset") { physics.reset(); hud.showToast("Vehículo recolocado."); } if (action === "camera") { followCamera.toggle(); const cameraLabel = ["CHASE", "CERCANA", "COCKPIT"][followCamera.mode]; hud.setText("cameraBtn", `CAM: ${cameraLabel}`); hud.showToast(`Cámara: ${cameraLabel.toLowerCase()}.`); } if (action === "cycle") { dayCycle = !dayCycle; hud.showToast(dayCycle ? "Ciclo día/noche activado" : "Ciclo día/noche pausado"); } if (action === "garage") openGarage(); }
 function openGarage() { started = false; physics.stop(); audio.pauseEngine(); audio.startMenuMusic(); hud.showRaceOver(false); hud.showMenu(true); }
 async function startRace() { await initAudio(); audio.startRaceMusic(); hud.showRaceOver(false); hud.showMenu(false); physics.start(); started = true; setWeather($("weather").value); setTime($("timeMode").value); hud.showToast("¡A correr! Busca tu línea y compite por el circuito."); }
 function handleAction(action) { if (action === "reset") { physics.reset(); audio.event("reset"); hud.showToast("Vehículo recolocado."); } if (action === "camera") { followCamera.toggle(); const cameraLabel = ["CHASE", "CERCANA", "COCKPIT"][followCamera.mode]; hud.setText("cameraBtn", `CAM: ${cameraLabel}`); hud.showToast(`Cámara: ${cameraLabel.toLowerCase()}.`); } if (action === "cycle") { dayCycle = !dayCycle; hud.showToast(dayCycle ? "Ciclo día/noche activado" : "Ciclo día/noche pausado"); } if (action === "garage") openGarage(); }
 const input = new InputManager({ onAction: handleAction });
 
-function updateRivals(dt) { const difficulty = $("difficulty").value; const multiplier = difficulty === "hard" ? 1.35 : difficulty === "easy" ? 0.75 : 1; for (const rival of rivals) { rival.t = (rival.t + rival.speed * dt * multiplier) % 1; const { p, tan } = track.moveAlong(rival.t, rival.offset); rival.mesh.position.copy(p); rival.mesh.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI; for (const wheel of rival.mesh.userData.wheels || []) wheel.rotation.x -= rival.speed * dt * 18; } }
+function updateRivals(dt) {
+    const difficulty=$("difficulty").value;
+    const pace=difficulty==="hard"?1.35:difficulty==="easy"?.75:1;
+    const length=track.route.getLength();
+    for(const rival of rivals) {
+        const look=track.route.getTangentAt((rival.t+.017)%1);
+        const tangent=track.route.getTangentAt(rival.t);
+        const turn=Math.min(1,Math.acos(THREE.MathUtils.clamp(tangent.dot(look),-1,1))*1.6);
+        rival.contactBrake=Math.max(0,(rival.contactBrake||0)-dt);
+        const target=rival.speed*length*pace*(1-.38*turn)*(rival.contactBrake? .62:1);
+        const previous=rival.pace??target;
+        rival.pace=THREE.MathUtils.damp(previous,target,2.8,dt);
+        rival.t=(rival.t+rival.pace*dt/length)%1;
+        const {p,tan}=track.moveAlong(rival.t,rival.offset);
+        rival.heading=Math.atan2(tan.x,tan.z);
+        rival.vx=tan.x*rival.pace; rival.vz=tan.z*rival.pace;
+        rival.mesh.position.copy(p);
+        groundVehicle(rival.mesh,rival.mesh.userData.wheels,track,rival.t,rival.heading+Math.PI,1);
+        for(const wheel of rival.mesh.userData.wheels) wheel.rotation.x-=rival.pace*dt/.43;
+        const braking=previous-rival.pace>.3*dt;
+        for(const lamp of rival.mesh.userData.brakes) lamp.emissiveIntensity=braking?6:.5;
+        brakeGlow(THREE,rival.mesh,-1,braking);
+    }
+}
 function updateRain(dt) { if (weather !== "rain" || !track.rain.visible) return; const attribute = track.rain.geometry.attributes.position, count = track.rain.activeCount; for (let i = 0; i < count; i++) { attribute.array[i * 3] += currentSnapshot.position.x * 0.0005; attribute.array[i * 3 + 1] -= 38 * dt; if (attribute.array[i * 3 + 1] < 0) { attribute.array[i * 3 + 1] = 40 + Math.random() * 8; attribute.array[i * 3] = currentSnapshot.position.x + (Math.random() - 0.5) * 90; attribute.array[i * 3 + 2] = currentSnapshot.position.z + (Math.random() - 0.5) * 90; } } attribute.needsUpdate = true; track.rain.position.set(currentSnapshot.position.x, 0, currentSnapshot.position.z); }
 
 function switchTrack(trackId) {
@@ -64,11 +106,38 @@ hud.setValue("quality", quality.mode); hud.setValue("trackSelect", track.id); hu
 
 hud.bindQuality((mode) => { quality.setMode(mode); hud.showToast(mode === "auto" ? "Calidad automática: se adapta al rendimiento." : `Calidad gráfica: ${quality.preset.label}.`); }); hud.bindTrack(switchTrack);
 hud.bind("cameraBtn", "click", () => handleAction("camera"));
-hud.bind("carSelect", "change", (event) => { player.setType(event.target.value); hud.setGarageInfo(CAR_SPECS[event.target.value].desc); }); const carKeys = Object.keys(CAR_SPECS); hud.bind("prevCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + carKeys.length - 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("nextCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("weather", "change", (event) => setWeather(event.target.value)); hud.bind("timeMode", "change", (event) => { dayCycle = false; setTime(event.target.value); }); hud.bind("soundBtn", "click", () => { soundOn = !soundOn; hud.setText("soundBtn", soundOn ? "🔊 Sonido: activado" : "🔇 Sonido: apagado"); if (!soundOn && audioGain) audioGain.gain.value = 0; }); hud.bind("start", "click", startRace); hud.bind("retry", "click", startRace); hud.bind("backToGarage", "click", openGarage);
+hud.bind("carSelect", "change", (event) => { player.setType(event.target.value); hud.setGarageInfo(CAR_SPECS[event.target.value].desc); }); const carKeys = Object.keys(CAR_SPECS); hud.bind("prevCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + carKeys.length - 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("nextCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("weather", "change", (event) => setWeather(event.target.value)); hud.bind("timeMode", "change", (event) => { dayCycle = false; setTime(event.target.value); }); hud.bind("soundBtn", "click", () => { soundOn = !soundOn; $("mixMute").textContent=soundOn?"Silenciar":"Activar sonido"; hud.setText("soundBtn", soundOn ? "🔊 Sonido: activado" : "🔇 Sonido: apagado"); audio.setEnabled(soundOn); }); hud.bind("start", "click", startRace); hud.bind("retry", "click", startRace); hud.bind("backToGarage", "click", openGarage);
 
 document.addEventListener("pointerdown", (event) => { if (started || event.target.closest("#start")) return; initAudio().then(() => { if (!started) audio.startMenuMusic(); }); }, { once: true });
 
 let last = performance.now(), frameIndex = 0, perfTime = 0, perfFrames = 0, fps = 0, frameTime = 0;
-function animate(now) { requestAnimationFrame(animate); const realDt = Math.min((now - last) / 1000, 0.04); last = now; frameIndex++; const timeScale = crashSequence.update(realDt), dt = realDt * timeScale; if (started) { updateRivals(dt); currentSnapshot = physics.update(dt, weather); if (dayCycle) { clockHour = (clockHour + dt * 0.03) % 24; timeMode = clockHour < 6 || clockHour > 19 ? "night" : clockHour > 17 ? "sunset" : "day"; updateLighting(); } updateRain(dt); updateAudio(); } particles.update(realDt); if (frameIndex % quality.preset.mapEvery === 0) hud.drawMap($("minimap"), track, currentSnapshot, rivals); renderer.render(scene, camera); perfTime += realDt; perfFrames++; if (perfTime >= 0.5) { fps = perfFrames / perfTime; frameTime = 1000 / fps; perfTime = 0; perfFrames = 0; } const change = quality.update(realDt, started); if (change) hud.showToast(change === "down" ? `Rendimiento bajo: detalles ${quality.preset.label.toLowerCase()}.` : `Rendimiento estable: detalles ${quality.preset.label.toLowerCase()}.`); hud.update(currentSnapshot, { fps, frameTime, inputLatency: input.lastLatency, qualityLabel: quality.mode === "auto" ? `AUTO · ${quality.preset.label}` : quality.preset.label }); }
+const mirrorCamera = new THREE.PerspectiveCamera(36, 4, 0.15, 800);
+const mirrorTarget = new THREE.Vector3();
+const rearGlass = $("rearGlass");
+const mirrorContext = rearGlass.getContext("2d");
+const dashContext = $("dashMap").getContext("2d");
+let nextMirrorFrame = 0;
+function updateInterior(now) {
+    if (!started || followCamera.mode !== 2 || now < nextMirrorFrame) return;
+    nextMirrorFrame = now + 80;
+    $("touringWheel").style.transform = "rotate(" + (-45 * (currentSnapshot.steer || 0)) + "deg)";
+    $("revBand").value = Number($("cockpitRpm").textContent);
+    $("dashAudio").textContent = soundOn && audio.levels.music > 0 ? "Música de carrera" : "Música silenciada";
+    $("dashTrack").textContent = track.definition.name;
+    dashContext.drawImage($("minimap"),0,0);
+    const chassis = player.root;
+    mirrorCamera.position.copy(chassis.localToWorld(mirrorTarget.set(0,1.38,-1.6)));
+    mirrorCamera.up.set(0,1,0).applyQuaternion(chassis.quaternion);
+    mirrorCamera.lookAt(chassis.localToWorld(mirrorTarget.set(0,1,-35)));
+    const ratio = renderer.getPixelRatio();
+    renderer.setViewport(0,0,rearGlass.width/ratio,rearGlass.height/ratio);
+    renderer.setScissor(0,0,rearGlass.width/ratio,rearGlass.height/ratio);
+    renderer.setScissorTest(true);
+    renderer.render(scene,mirrorCamera);
+    mirrorContext.drawImage(renderer.domElement,0,renderer.domElement.height-rearGlass.height,rearGlass.width,rearGlass.height,0,0,rearGlass.width,rearGlass.height);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0,0,innerWidth,innerHeight);
+}
+function animate(now) { requestAnimationFrame(animate); const realDt = Math.min((now - last) / 1000, 0.04); last = now; frameIndex++; const timeScale = crashSequence.update(realDt), dt = realDt * timeScale; if (started) { const steps=Math.max(1,Math.ceil(dt*120)); for(let step=0;step<steps;step++) { updateRivals(dt/steps); currentSnapshot=physics.update(dt/steps,weather); } if (dayCycle) { clockHour = (clockHour + dt * 0.03) % 24; timeMode = clockHour < 6 || clockHour > 19 ? "night" : clockHour > 17 ? "sunset" : "day"; updateLighting(); } updateRain(dt); updateAudio(); } particles.update(realDt); if (frameIndex % quality.preset.mapEvery === 0) hud.drawMap($("minimap"), track, currentSnapshot, rivals); updateInterior(now); renderer.render(scene, camera); perfTime += realDt; perfFrames++; if (perfTime >= 0.5) { fps = perfFrames / perfTime; frameTime = 1000 / fps; perfTime = 0; perfFrames = 0; } const change = quality.update(realDt, started); if (change) hud.showToast(change === "down" ? `Rendimiento bajo: detalles ${quality.preset.label.toLowerCase()}.` : `Rendimiento estable: detalles ${quality.preset.label.toLowerCase()}.`); hud.update(currentSnapshot, { fps, frameTime, inputLatency: input.lastLatency, qualityLabel: quality.mode === "auto" ? `AUTO · ${quality.preset.label}` : quality.preset.label }); }
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 setWeather("sun"); setTime("day"); hud.drawMap($("minimap"), track, currentSnapshot, rivals); requestAnimationFrame(animate);
