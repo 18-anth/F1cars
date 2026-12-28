@@ -1,6 +1,6 @@
 import { groundVehicle } from "./physics/contact.js";
 import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
-import { getTrackDefinition } from "./data/tracksCatalog.js";
+import { TRACKS, getTrackDefinition } from "./data/tracksCatalog.js";
 import { getInitialQuality, QualityManager } from "./config/quality.js";
 import { InputManager } from "./core/input.js";
 import { FollowCamera } from "./core/camera.js";
@@ -14,6 +14,9 @@ import { AudioManager } from "./audio/audioManager.js";
 import { ResourceScope } from "./core/resourceScope.js";
 
 const $ = (id) => document.getElementById(id);
+for (const circuit of TRACKS) {
+    $("trackSelect").add(new Option(`${circuit.name} · ${circuit.label}`, circuit.id));
+}
 const initialQuality = getInitialQuality();
 let savedTrack = "urban-sprint";
 try { savedTrack = localStorage.getItem("f1Track") || savedTrack; } catch { /* private browsing */ }
@@ -35,7 +38,7 @@ applicationResources.track(skyDome);
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
 const player = createPlayerCar({ THREE, world: vehicleLayer, quality: initialQuality.level });
-const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => ({ mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: 0.18 + i * 0.17, speed: 0.035 + i * 0.004, offset: i % 2 ? 3.2 : -3.2 }));
+const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => ({ mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: 0.18 + i * 0.17, topSpeed: 42 + i * 3, offset: i % 2 ? 3.2 : -3.2 }));
 installRoadLighting(THREE,player.root,1);
 for (const rival of rivals) installRoadLighting(THREE,rival.mesh,-1);
 const particles = new ParticlePool({ scene, quality: initialQuality.level }); const followCamera = new FollowCamera(camera); followCamera.setVehicleVisual(player.visual, player.cockpit); const hud = new Hud(); const crashSequence = new CrashSequence({ camera: followCamera, particles, hud });
@@ -76,18 +79,15 @@ const input = new InputManager({ onAction: handleAction });
 
 function updateRivals(dt) {
     const difficulty=$("difficulty").value;
-    const pace=difficulty==="hard"?1.35:difficulty==="easy"?.75:1;
-    const length=track.route.getLength();
+    const pace = difficulty === "hard" ? 1 : difficulty === "easy" ? 0.72 : 0.88;
+    const wet = weather === "rain";
     for(const rival of rivals) {
         if (rival.mesh.userData.disposed) continue;
-        const look=track.route.getTangentAt((rival.t+.017)%1);
-        const tangent=track.route.getTangentAt(rival.t);
-        const turn=Math.min(1,Math.acos(THREE.MathUtils.clamp(tangent.dot(look),-1,1))*1.6);
         rival.contactBrake=Math.max(0,(rival.contactBrake||0)-dt);
-        const target=rival.speed*length*pace*(1-.38*turn)*(rival.contactBrake? .62:1);
+        const target = Math.min(rival.topSpeed, track.cornerSpeed(rival.t, wet)) * pace * (rival.contactBrake ? 0.62 : 1);
         const previous=rival.pace??target;
-        rival.pace=THREE.MathUtils.damp(previous,target,2.8,dt);
-        rival.t=(rival.t+rival.pace*dt/length)%1;
+        rival.pace = previous + THREE.MathUtils.clamp(target - previous, -(wet ? 8 : 11) * dt, (wet ? 4 : 6) * dt);
+        rival.t=(rival.t+rival.pace*dt/track.length)%1;
         const {p,tan}=track.moveAlong(rival.t,rival.offset);
         rival.heading=Math.atan2(tan.x,tan.z);
         rival.vx=tan.x*rival.pace; rival.vz=tan.z*rival.pace;
@@ -99,14 +99,41 @@ function updateRivals(dt) {
         brakeGlow(THREE,rival.mesh,-1,braking);
     }
 }
+
+function resetRivals() {
+    rivals.forEach((rival, index) => {
+        rival.t = 0.18 + index * 0.17;
+        rival.pace = undefined;
+        rival.contactBrake = 0;
+    });
+    updateRivals(0);
+}
 function updateRain(dt) { if (weather !== "rain" || !track.rain.visible) return; const attribute = track.rain.geometry.attributes.position, count = track.rain.activeCount; for (let i = 0; i < count; i++) { attribute.array[i * 3] += currentSnapshot.position.x * 0.0005; attribute.array[i * 3 + 1] -= 38 * dt; if (attribute.array[i * 3 + 1] < 0) { attribute.array[i * 3 + 1] = 40 + Math.random() * 8; attribute.array[i * 3] = currentSnapshot.position.x + (Math.random() - 0.5) * 90; attribute.array[i * 3 + 2] = currentSnapshot.position.z + (Math.random() - 0.5) * 90; } } attribute.needsUpdate = true; track.rain.position.set(currentSnapshot.position.x, 0, currentSnapshot.position.z); }
 
 function switchTrack(trackId) {
     const definition = getTrackDefinition(trackId); if (definition.id === track.id) return;
-    started = false; physics.stop(); const previous = track; track = createTrack({ THREE, renderer, scene, definition }); previous.dispose(); followCamera.setCollisionRoot(track.world); physics.setTrack(track); quality.setTrack(track); hud.setValue("trackSelect", track.id); hud.setTrackInfo(definition.name, definition.description); hud.showMenu(true); setWeather($("weather").value); updateLighting(); try { localStorage.setItem("f1Track", track.id); } catch { /* private browsing */ } hud.showToast(`Pista cargada: ${definition.name}.`);
+    started = false;
+    physics.stop();
+    const previous = track;
+    track = createTrack({ THREE, renderer, scene, definition });
+    previous.dispose();
+    followCamera.setCollisionRoot(track.world);
+    physics.setTrack(track);
+    currentSnapshot = physics.snapshot();
+    resetRivals();
+    quality.setTrack(track);
+    hud.setValue("trackSelect", track.id);
+    hud.setTrackInfo(definition.name, definition.description);
+    hud.showMenu(true);
+    setWeather($("weather").value);
+    updateLighting();
+    try { localStorage.setItem("f1Track", track.id); } catch { /* private browsing */ }
+    hud.showToast(`Pista cargada: ${definition.name}.`);
 }
 
 physics = new VehiclePhysics({ track, player, rivals, input, camera: followCamera, particles, difficulty: () => $("difficulty").value, onImpact: (strength, normal) => followCamera.triggerShake(strength, normal), onCrash: (event) => crashSequence.trigger(event), onAudio: (event) => audio.event(event.type, event), onToast: (text) => hud.showToast(text) }); physics.reset();
+currentSnapshot = physics.snapshot();
+resetRivals();
 const quality = new QualityManager({ renderer, sun, world: track.world, rain: track.rain, puddles: track.puddles, getWeather: () => weather, onLevelChange: (level, mode, preset, levelChanged) => { if (levelChanged) { player.setQuality(level); for (const rival of rivals) { if (!rival.mesh.userData.disposed) rival.mesh.setQuality(level); } particles.setQuality(level); } hud.setText("qualityLabel", mode === "auto" ? `AUTO · ${preset.label}` : preset.label); } });
 hud.setValue("quality", quality.mode); hud.setValue("trackSelect", track.id); hud.setTrackInfo(track.definition.name, track.definition.description); followCamera.setCollisionRoot(track.world); quality.applyLevel(quality.level);
 

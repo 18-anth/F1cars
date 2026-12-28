@@ -1,4 +1,5 @@
 import { asphaltHeight } from "../physics/contact.js";
+import { buildRacePace, WET_GRIP } from "../physics/roadDynamics.js";
 import { ResourceScope } from "../core/resourceScope.js";
 const geometryCache = new Map();
 
@@ -11,17 +12,21 @@ export function createTrack({ THREE, renderer, scene, definition }) {
     const route = new THREE.CatmullRomCurve3(definition.points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, "centripetal", 0.5);
     const TRACK_WIDTH = definition.width || 18;
     const TRACK_SAMPLE_COUNT = 720;
+    route.arcLengthDivisions = TRACK_SAMPLE_COUNT;
+    const length = route.getLength();
+    const curvatureStep = 3 / length;
 
     function trackFrame(t) {
         const wrapped = ((t % 1) + 1) % 1;
         const p = route.getPointAt(wrapped);
         const tan = route.getTangentAt(wrapped);
         const normal = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
-        const before = route.getTangentAt((wrapped - 0.001 + 1) % 1);
-        const after = route.getTangentAt((wrapped + 0.001) % 1);
-        const curvature = tan.z * (after.x - before.x) - tan.x * (after.z - before.z);
-        const bank = THREE.MathUtils.clamp(curvature * 26 + Math.sin(wrapped * Math.PI * 6) * 0.035, -0.26, 0.26);
-        return { p, tan, normal, bank };
+        const before = route.getTangentAt((wrapped - curvatureStep + 1) % 1);
+        const after = route.getTangentAt((wrapped + curvatureStep) % 1);
+        const headingChange = Math.atan2(before.z * after.x - before.x * after.z, before.x * after.x + before.z * after.z);
+        const curvature = headingChange / (6 * Math.hypot(tan.x, tan.z));
+        const bank = THREE.MathUtils.clamp(curvature * 6, -0.21, 0.21);
+        return { p, tan, normal, bank, curvature };
     }
 
     function trackPoint(t, offset = 0, lift = 0.08) {
@@ -36,16 +41,25 @@ export function createTrack({ THREE, renderer, scene, definition }) {
         const roadSamples = Array.from({ length: TRACK_SAMPLE_COUNT }, (_, i) => {
             const t = i / TRACK_SAMPLE_COUNT;
             const frame = trackFrame(t);
-            return { t, x: frame.p.x, z: frame.p.z, baseY: frame.p.y + 0.025, normalX: frame.normal.x, normalZ: frame.normal.z, bank: frame.bank };
+            return { t, x: frame.p.x, z: frame.p.z, baseY: frame.p.y + 0.025, normalX: frame.normal.x, normalZ: frame.normal.z,
+                bank: frame.bank, curvature: frame.curvature, grade: Math.asin(frame.tan.y) };
         });
         const mapRoutePoints = Array.from({ length: 181 }, (_, i) => {
             const p = route.getPointAt(i / 180);
             return { x: 150 + p.x * 0.68, y: 110 + p.z * 0.68 };
         });
-        cached = { roadSamples, mapRoutePoints };
+        const spacing = length / TRACK_SAMPLE_COUNT;
+        cached = { roadSamples, mapRoutePoints, dryPace: buildRacePace(roadSamples, spacing, 1), wetPace: buildRacePace(roadSamples, spacing, WET_GRIP) };
         geometryCache.set(definition.id, cached);
     }
     const { roadSamples, mapRoutePoints } = cached;
+
+    function cornerSpeed(t, wet) {
+        const position = t * TRACK_SAMPLE_COUNT;
+        const index = Math.floor(position) % TRACK_SAMPLE_COUNT;
+        const speeds = wet ? cached.wetPace : cached.dryPace;
+        return THREE.MathUtils.lerp(speeds[index], speeds[(index + 1) % TRACK_SAMPLE_COUNT], position % 1);
+    }
 
     function getRoadDistance(position) {
         let best = Infinity;
@@ -165,7 +179,7 @@ export function createTrack({ THREE, renderer, scene, definition }) {
     makeWall(wallOffset); makeWall(-wallOffset);
 
     const puddles = new THREE.Group(); puddles.userData.decorative = true; world.add(puddles); const puddleMaterial = new THREE.MeshPhysicalMaterial({ color: 0x66808b, transparent: true, opacity: 0.38, metalness: 0.35, roughness: 0.08, clearcoat: 0.8, depthWrite: false, side: THREE.DoubleSide });
-    for (let i = 0; i < 32; i++) { const t = i / 32, frame = trackFrame(t), shape = new THREE.Shape(), length = 2.5 + (i % 5) * 0.7, width = 0.45 + (i % 4) * 0.22; for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2, x = Math.cos(a) * length * 0.5, y = Math.sin(a) * width * 0.5; j ? shape.lineTo(x, y) : shape.moveTo(x, y); } shape.closePath(); const geometry = new THREE.ShapeGeometry(shape), positions = geometry.attributes.position; for (let j = 0; j < positions.count; j++) { const along = positions.getX(j), side = positions.getY(j); positions.setXYZ(j, frame.p.x + frame.tan.x * along + frame.normal.x * side, frame.p.y + Math.tan(frame.bank) * side + 0.045, frame.p.z + frame.tan.z * along + frame.normal.z * side); } puddles.add(new THREE.Mesh(geometry, puddleMaterial)); }
+    for (let i = 0; i < 32; i++) { const t = i / 32, frame = trackFrame(t), shape = new THREE.Shape(), length = 2.5 + (i % 5) * 0.7, width = 0.45 + (i % 4) * 0.22; for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2, x = Math.cos(a) * length * 0.5, y = Math.sin(a) * width * 0.5; j ? shape.lineTo(x, y) : shape.moveTo(x, y); } shape.closePath(); const geometry = new THREE.ShapeGeometry(shape), positions = geometry.attributes.position; for (let j = 0; j < positions.count; j++) { const along = positions.getX(j), side = positions.getY(j); positions.setXYZ(j, frame.p.x + frame.tan.x * along + frame.normal.x * side, frame.p.y + frame.tan.y * along + Math.tan(frame.bank) * side + 0.045, frame.p.z + frame.tan.z * along + frame.normal.z * side); } puddles.add(new THREE.Mesh(geometry, puddleMaterial)); }
     puddles.visible = false;
 
     const fencePosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 4.2, 0.14), new THREE.MeshStandardMaterial({ color: 0x718087, metalness: 0.55, roughness: 0.42 }), 160), fenceDummy = new THREE.Object3D();
@@ -230,7 +244,18 @@ export function createTrack({ THREE, renderer, scene, definition }) {
         for(const lamp of lamps) lamp.visible=night;
     }
 
-    const startStripe = new THREE.Group(); startStripe.position.copy(trackPoint(0, 0, 0.095)); startStripe.rotation.y = Math.atan2(route.getTangentAt(0).x, route.getTangentAt(0).z); world.add(startStripe); for (let i = 0; i < 24; i++) { const tile = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH / 24, 0.035, 1.2), i % 2 ? whiteMat : new THREE.MeshStandardMaterial({ color: 0x252d35 })); tile.position.set(-TRACK_WIDTH / 2 + ((i + 0.5) * TRACK_WIDTH) / 24, 0, 0); startStripe.add(tile); }
+    const startStripe = new THREE.Group();
+    const start = trackFrame(0);
+    const tileWidth = TRACK_WIDTH / 24;
+    const tileGeometry = new THREE.BoxGeometry(tileWidth, 0.035, 1.2);
+    const darkTile = new THREE.MeshStandardMaterial({ color: 0x252d35 });
+    for (let i = 0; i < 24; i++) {
+        const tile = new THREE.Mesh(tileGeometry, i % 2 ? whiteMat : darkTile);
+        tile.position.copy(trackPoint(0, (i + 0.5) * tileWidth - TRACK_WIDTH / 2, 0.095));
+        tile.rotation.set(-Math.asin(start.tan.y), Math.atan2(start.tan.x, start.tan.z), -start.bank, "YXZ");
+        startStripe.add(tile);
+    }
+    world.add(startStripe);
 
     const rainCount = 1800, rainPositions = new Float32Array(rainCount * 3); for (let i = 0; i < rainCount; i++) { rainPositions[i * 3] = (Math.random() - 0.5) * 100; rainPositions[i * 3 + 1] = Math.random() * 45; rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 100; }
     const rainGeometry = new THREE.BufferGeometry(); rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3)); const rain = new THREE.Points(rainGeometry, new THREE.PointsMaterial({ color: 0xe3f4ff, size: 0.2, transparent: true, opacity: 0.72 })); rain.visible = false; rain.activeCount = rainCount; rain.userData.cameraIgnore = true; scene.add(rain);
@@ -253,5 +278,5 @@ export function createTrack({ THREE, renderer, scene, definition }) {
         const distance = Math.abs(road.offset);
         return THREE.MathUtils.lerp(road.y,groundY,THREE.MathUtils.smoothstep(distance,TRACK_WIDTH/2+2,TRACK_WIDTH/2+13));
     }
-    return { id: definition.id, definition, world, route, heightAt, roadSamples, mapRoutePoints, trackPoint, trackFrame, getRoadDistance, moveAlong, roadMat, puddles, rain, TRACK_WIDTH, wallOffset, setNight, dispose };
+    return { id: definition.id, definition, world, route, length, cornerSpeed, heightAt, roadSamples, mapRoutePoints, trackPoint, trackFrame, getRoadDistance, moveAlong, roadMat, puddles, rain, TRACK_WIDTH, wallOffset, setNight, dispose };
 }

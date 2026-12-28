@@ -1,7 +1,7 @@
 import { groundVehicle, carContact } from "./contact.js";
 import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import { GRAVITY, WET_GRIP } from "./roadDynamics.js";
 
-const GRAVITY = 9.81;
 const PHYSICS_TUNES = {
     "Kukis GT": { mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38 },
     "Rally X": { mass: 1320, wheelBase: 2.8, drag: 0.0028, rolling: 0.022, brake: 35 },
@@ -21,7 +21,23 @@ export class VehiclePhysics {
     }
 
     setTrack(track) { this.track = track; this.reset(); }
-    reset() { this.player.clearDamage(); this.position.copy(this.track.trackPoint(0.01, 0, 0.025)); this.velocityVector.set(0, 0, 0); this.velocity = 0; this.steer = 0; this.yaw = Math.atan2(this.track.route.getTangentAt(0.01).x, this.track.route.getTangentAt(0.01).z); this.distance = 0; this.elapsed = 0; this.lap = 1; this.previousT = 0; this.impactCooldown = 0; this.recovery = 0; this.player.root.position.copy(this.position); this.player.root.rotation.y = this.yaw; this.player.visual.position.y = 0; this.player.visual.rotation.set(0, Math.PI, 0); }
+    reset() {
+        this.player.clearDamage();
+        const startT = 0.01;
+        const { p, tan } = this.track.trackFrame(startT);
+        this.position.copy(p);
+        this.velocityVector.set(0, 0, 0);
+        this.velocity = this.steer = this.distance = this.elapsed = this.lastAcceleration = 0;
+        this.impactCooldown = this.recovery = 0;
+        this.lap = 1;
+        this.previousT = startT;
+        this.yaw = Math.atan2(tan.x, tan.z);
+        this.player.root.position.copy(p);
+        groundVehicle(this.player.root, this.player.wheels, this.track, startT, this.yaw, -1);
+        this.position.y = this.player.root.position.y;
+        this.player.visual.position.y = 0;
+        this.player.visual.rotation.set(0, Math.PI, 0);
+    }
     start() { this.reset(); this.started = true; }
     stop() { this.started = false; this.velocityVector.set(0, 0, 0); this.velocity = 0; }
     forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
@@ -90,19 +106,58 @@ export class VehiclePhysics {
     }
 
     update(dt, weather = "sun") {
-        if (!this.started) return this.snapshot();
+        if (!this.started || dt <= 0) return this.snapshot();
         this.elapsed += dt; this.impactCooldown = Math.max(0, this.impactCooldown - dt); this.recovery = Math.max(0, this.recovery - dt);
-        const controls = this.input.state(); this.input.consumeLatency(); const wet = weather === "rain"; const spec = this.player.spec; const tune = this.tune(); const frameRoad = this.track.getRoadDistance(this.position); const frame = this.track.trackFrame(frameRoad.t); const tangent = frame.tan.clone().normalize(); const grade = Math.atan2(tangent.y, Math.hypot(tangent.x, tangent.z)); const forward = this.forward(); const right = this.right(); const speedBefore = this.velocityVector.dot(forward);
-        const normalForce = tune.mass * GRAVITY * Math.max(0.35, Math.cos(grade)); const surfaceGrip = wet ? 0.72 : 1; const weightTransfer = THREE.MathUtils.clamp(this.lastAcceleration * 0.018, -0.22, 0.22); const tractionLimit = normalForce * spec.grip * surfaceGrip * (1 - weightTransfer * 0.2);
-        const throttleForce = controls.throttle ? tune.mass * spec.acc : 0; const brakeForce = controls.brake ? tune.mass * tune.brake : controls.handbrake ? tune.mass * 13 : 0; const sign = Math.sign(speedBefore || 1); const rollingForce = sign * tune.mass * tune.rolling; const gravityForce = -tune.mass * GRAVITY * Math.sin(grade); const aeroForce = -sign * tune.drag * speedBefore * speedBefore; const requestedForce = throttleForce - sign * brakeForce - rollingForce + gravityForce + aeroForce; const longitudinalForce = THREE.MathUtils.clamp(requestedForce, -tractionLimit, tractionLimit);
-        this.velocityVector.addScaledVector(forward, longitudinalForce / tune.mass * dt);
-        if (!controls.throttle && speedBefore >= -0.01 && this.velocityVector.dot(forward) < 0) {
-            this.velocityVector.addScaledVector(forward, -this.velocityVector.dot(forward));
+        const controls = this.input.state();
+        this.input.consumeLatency();
+        const wet = weather === "rain", spec = this.player.spec, tune = this.tune();
+        const roadBefore = this.track.getRoadDistance(this.position);
+        const frame = this.track.trackFrame(roadBefore.t);
+        const forward = this.forward(), right = this.right();
+        const speedBefore = this.velocityVector.dot(forward);
+        const lateralSpeed = this.velocityVector.dot(right);
+        const grade = frame.tan.y / Math.hypot(frame.tan.x, frame.tan.z);
+        const crossSlope = Math.tan(frame.bank);
+        const slopeSquared = 1 + grade * grade + crossSlope * crossSlope;
+        // Project gravity onto the road plane, then into the car's current axes.
+        const gravityScale = -GRAVITY / slopeSquared;
+        const gx = gravityScale * (grade * frame.normal.z + crossSlope * frame.normal.x);
+        const gz = gravityScale * (-grade * frame.normal.x + crossSlope * frame.normal.z);
+        const downhill = gx * forward.x + gz * forward.z;
+        const across = gx * right.x + gz * right.z;
+        const onShoulder = roadBefore.d > this.track.TRACK_WIDTH / 2;
+        const shoulderGrip = onShoulder ? (spec.name === "Rally X" ? 0.90 : 0.70) : 1;
+        const grip = GRAVITY * spec.grip * shoulderGrip * (wet ? WET_GRIP : 1) / Math.sqrt(slopeSquared);
+
+        const drive = controls.throttle ? spec.acc : 0;
+        const braking = controls.brake ? tune.brake : controls.handbrake ? 13 : 0;
+        const resistance = braking + GRAVITY * tune.rolling;
+        const opposing = THREE.MathUtils.clamp(speedBefore / dt + drive + downhill, -resistance, resistance);
+        let longitudinal = THREE.MathUtils.clamp(drive - opposing, -grip, grip);
+        const sideResponse = controls.handbrake ? 2.2 : wet ? 4.2 : 6.5;
+        let lateral = THREE.MathUtils.clamp(-lateralSpeed * sideResponse * spec.grip, -grip, grip);
+        // At walking pace the tyres can hold the cross-slope without sliding downhill.
+        lateral -= across * Math.max(0, 1 - Math.abs(speedBefore) / 3);
+        const demand = Math.hypot(longitudinal, lateral);
+        if (demand > grip) {
+            longitudinal *= grip / demand;
+            lateral *= grip / demand;
         }
-        const inputSteer = (controls.left ? 1 : 0) - (controls.right ? 1 : 0); this.steer = THREE.MathUtils.damp(this.steer, inputSteer, controls.handbrake ? 8 : 5.2, dt); const speedFactor = THREE.MathUtils.clamp(Math.abs(speedBefore) / 18, 0, 1); this.yaw += this.steer * speedFactor * dt * (speedBefore >= 0 ? 1 : -1) * Math.min(1.55, Math.abs(speedBefore) / tune.wheelBase) * 0.42;
-        const lateralSpeed = this.velocityVector.dot(right); const lateralForce = THREE.MathUtils.clamp(-lateralSpeed * tune.mass * (wet ? 4.2 : 6.5) * spec.grip, -tractionLimit, tractionLimit); this.velocityVector.addScaledVector(right, lateralForce / tune.mass * dt);
+        this.velocityVector.addScaledVector(forward, (longitudinal + downhill) * dt);
+        this.velocityVector.addScaledVector(right, (lateral + across) * dt);
+
+        const inputSteer = Number(controls.left) - Number(controls.right);
+        this.steer = THREE.MathUtils.damp(this.steer, inputSteer, controls.handbrake ? 8 : 5.2, dt);
+        const speed = Math.abs(speedBefore);
+        const yawLimit = THREE.MathUtils.lerp(1.35, 0.65, THREE.MathUtils.smoothstep(speed, 9, 30));
+        const yawRate = Math.min(speed * Math.tan(0.36) / tune.wheelBase, yawLimit);
+        this.yaw += this.steer * Math.sign(speedBefore) * yawRate * dt;
         const drag = THREE.MathUtils.clamp(tune.drag * this.velocityVector.length(), 0, 0.22); this.velocityVector.multiplyScalar(1 - drag * dt); const maxSpeed = spec.max * (wet ? 0.9 : 1); if (this.velocityVector.length() > maxSpeed) this.velocityVector.setLength(maxSpeed);
-        this.syncSpeed(); this.position.addScaledVector(this.velocityVector, dt); const road = this.track.getRoadDistance(this.position); this.syncSpeed(); if (road.d > 10) this.velocityVector.multiplyScalar(Math.max(0, 1 - (spec.name === "Rally X" ? 0.12 : 0.26) * dt)); else if (wet) this.velocityVector.multiplyScalar(1 - 0.018 * dt); this.collideWithRivals();
+        this.position.addScaledVector(this.velocityVector, dt);
+        if (onShoulder) this.velocityVector.multiplyScalar(1 - (spec.name === "Rally X" ? 0.12 : 0.26) * dt);
+        else if (wet) this.velocityVector.multiplyScalar(1 - 0.018 * dt);
+        this.syncSpeed();
+        this.collideWithRivals();
         let correctedRoad = this.track.getRoadDistance(this.position); if (this.recovery > 0.2 && Math.abs(this.velocity) < 34) { const recoveryTangent = this.track.route.getTangentAt(correctedRoad.t); this.yaw = dampAngle(this.yaw, Math.atan2(recoveryTangent.x, recoveryTangent.z), 1.8, dt); }
         correctedRoad = this.collideWithTrack(correctedRoad);
         this.syncSpeed();

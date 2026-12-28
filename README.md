@@ -12,6 +12,11 @@ Controles:
 - `N`: activar o pausar el ciclo día/noche.
 - `Esc`: volver al garaje.
 
+## Historial de cambios
+
+- **Circuitos y conducción.** El garaje incorpora Eses del Estuario, Puerto de Niebla y Filo del Cóndor. Se corrigieron dos horquillas de Technical Hairpins. La pendiente, el peralte y la lluvia afectan al agarre del coche y al punto de frenada de los rivales.
+- **Radio de carrera.** Cinco pistas nuevas se alternan con el tema original. La cabina muestra el título y el volumen musical predeterminado subió del 25 % al 32 %.
+
 ## Inialización
 
 ´´´python
