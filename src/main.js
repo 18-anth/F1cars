@@ -59,7 +59,7 @@ for (const slider of document.querySelectorAll("[data-mix]")) {
 
 async function initAudio() { try { await audio.init(); audio.setEnabled(soundOn); } catch { /* audio optional */ } }
 function updateAudio(dt = 0.016) { audio.update(currentSnapshot, input.state(), dt); }
-function updateLighting() { const night = timeMode === "night" || (dayCycle && (clockHour < 6 || clockHour > 19)); const sunset = timeMode === "sunset" || (dayCycle && clockHour > 17 && clockHour < 20); track.setNight(night); for(const beams of headlamps) beams.visible=night; sun.intensity = night ? 0.18 : sunset ? 1.65 : 3; hemi.intensity = night ? 0.28 : sunset ? 0.85 : 1.65; sun.color.set(night ? 0x8da9ff : sunset ? 0xff9a61 : 0xffe4b5); scene.background.set(night ? 0x07142d : sunset ? 0xd98767 : track.definition.palette.sky); skyMaterial.color.set(night ? 0x25334e : sunset ? 0xffa16a : 0xffffff); scene.fog = scene.fog || new THREE.Fog(track.definition.palette.fog, 260, 1000); scene.fog.color.copy(scene.background); scene.fog.near = 260; scene.fog.far = 1000; renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12; sun.position.set(night ? -35 : -100, night ? 55 : 150, 70); sun.castShadow = quality.preset.shadows && !night; }
+function updateLighting() { const night = timeMode === "night" || (dayCycle && (clockHour < 6 || clockHour > 19)); const sunset = timeMode === "sunset" || (dayCycle && clockHour > 17 && clockHour < 20); const lightMode = night ? "night" : sunset ? "sunset" : "day"; if (document.body.dataset.light !== lightMode) document.body.dataset.light = lightMode; track.setNight(night); for(const beams of headlamps) beams.visible=night; sun.intensity = night ? 0.18 : sunset ? 1.65 : 3; hemi.intensity = night ? 0.28 : sunset ? 0.85 : 1.65; sun.color.set(night ? 0x8da9ff : sunset ? 0xff9a61 : 0xffe4b5); scene.background.set(night ? 0x07142d : sunset ? 0xd98767 : track.definition.palette.sky); skyMaterial.color.set(night ? 0x25334e : sunset ? 0xffa16a : 0xffffff); scene.fog = scene.fog || new THREE.Fog(track.definition.palette.fog, 260, 1000); scene.fog.color.copy(scene.background); scene.fog.near = 260; scene.fog.far = 1000; renderer.toneMappingExposure = night ? 0.8 : sunset ? 1.05 : 1.12; sun.position.set(night ? -35 : -100, night ? 55 : 150, 70); sun.castShadow = quality.preset.shadows && !night; }
 function setTime(mode) { timeMode = mode; clockHour = mode === "night" ? 0 : mode === "sunset" ? 18 : 12; updateLighting(); }
 function setWeather(next) { weather = next; quality.setWeather(weather); track.roadMat.roughness = weather === "rain" ? 0.24 : 0.72; track.roadMat.clearcoat = weather === "rain" ? 0.7 : 0.35; track.roadMat.clearcoatRoughness = weather === "rain" ? 0.08 : 0.3; track.roadMat.color.set(weather === "rain" ? 0x879297 : 0xffffff); hud.showToast(weather === "rain" ? "Lluvia activada: cuidado con el agarre." : "Clima soleado activado."); }
 
@@ -115,16 +115,20 @@ const mirrorCamera = new THREE.PerspectiveCamera(36, 4, 0.15, 800);
 const mirrorTarget = new THREE.Vector3();
 const rearGlass = $("rearGlass");
 const mirrorContext = rearGlass.getContext("2d");
-const dashContext = $("dashMap").getContext("2d");
 let nextMirrorFrame = 0;
 function updateInterior(now) {
-    if (!started || followCamera.mode !== 2 || now < nextMirrorFrame) return;
+    if (!started || followCamera.mode !== 2) return;
+    const angle = -45 * (currentSnapshot.steer || 0);
+    const wheel = $("touringWheel");
+    wheel.style.transform = "rotate(" + angle + "deg)";
+    const drawing = wheel.contentDocument;
+    drawing?.getElementById("leftSleeve")?.setAttribute("transform", "rotate(" + (-angle*.78) + " 73 222)");
+    drawing?.getElementById("rightSleeve")?.setAttribute("transform", "rotate(" + (-angle*.78) + " 387 222)");
+    if (now < nextMirrorFrame) return;
     nextMirrorFrame = now + 80;
-    $("touringWheel").style.transform = "rotate(" + (-45 * (currentSnapshot.steer || 0)) + "deg)";
     $("revBand").value = Number($("cockpitRpm").textContent);
     $("dashAudio").textContent = soundOn && audio.levels.music > 0 ? "Música de carrera" : "Música silenciada";
     $("dashTrack").textContent = track.definition.name;
-    dashContext.drawImage($("minimap"),0,0);
     const chassis = player.root;
     mirrorCamera.position.copy(chassis.localToWorld(mirrorTarget.set(0,1.38,-1.6)));
     mirrorCamera.up.set(0,1,0).applyQuaternion(chassis.quaternion);

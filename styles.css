@@ -70,3 +70,98 @@ body[data-quality="low"] #menu { background:#061521ee; }
 #mixPanel {margin:auto;width:min(380px,94vw);background:#102332;color:white;padding:20px;}
 #mixPanel h3 {margin-top:0;}
 #mixPanel .secondary {margin-top:12px;}
+
+/* Keep the road centre clear. The map shares one position across camera modes. */
+#minimap, body.cockpit-view #minimap {visibility:visible;top:12px;right:12px;bottom:auto;width:clamp(96px,12vw,168px);height:auto;aspect-ratio:15/11;}
+#stats {top:auto;bottom:14px;right:14px;left:auto;}
+#perf {display:none;}
+#help {pointer-events:auto;font-size:13px;}
+#help summary {cursor:pointer;min-height:24px;align-content:center;}
+#help p {margin:.6em 0;}
+#help kbd {font:inherit;font-weight:bold;color:white;}
+body.cockpit-view #stats .stat:nth-child(-n+2) {display:none;}
+body.cockpit-view #stats {bottom:auto;top:calc(clamp(96px,12vw,168px) * .734 + 19px);gap:4px;}
+body.cockpit-view #stats .panel {padding:4px 7px;}
+body.cockpit-view #stats strong {font-size:14px;}
+#cockpitFrame {--wheel-width:min(32vw,46vh);--instrument-left:calc(4vw + min(38.4vw,55.2vh));}
+#touringWheel {left:3vw;width:var(--wheel-width);bottom:-6vh;}
+.touring-dash {inset:69% 0 -5%;border-top:3px solid #555954;background:linear-gradient(174deg,#434541 0%,#242725 12%,#131515 48%,#292c2a 49%,#141615 53%,#101110 85%);}
+.touring-screen {inset:8% 8% 39% var(--instrument-left);grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:1fr 1fr;gap:0 5%;padding:0 2%;border:2px solid #454742;border-bottom:4px solid #191b19;border-radius:14px;background:linear-gradient(165deg,#222620,#080a09 48%,#151715);font:clamp(11px,1vw,16px) system-ui,sans-serif;font-variant-numeric:tabular-nums;}
+.touring-screen .touring-cluster {grid-row:span 2;}
+.touring-cluster {align-self:center;padding:0;white-space:nowrap;}
+.drive-readout {display:flex;align-items:baseline;gap:.35em;color:#e8e8de;}
+.drive-readout strong {font:650 clamp(24px,5.3vh,63px)/1 system-ui;color:#fff;}
+.drive-readout span {margin-left:.5em;font-size:.9em;}
+.drive-readout b {border:0;color:#ffc976;font-size:1.6em;}
+#revBand {height:.75em;width:53%;accent-color:#ffbc61;}
+.console-tile {align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:.1em;padding-left:10%;border-left:1px solid #5a5d56;overflow:hidden;color:#fff;}
+.console-tile small {font-size:.85em;color:#eee9d9;}
+.route-tile {border-bottom:1px solid #343834;}
+.audio-tile {color:#cccfc8;}
+.touring-vents {inset:62% 10% 28% 35%;border-radius:3px;box-shadow:0 6px 0 #171917,0 8px 0 #4b4d47;}
+#touch {left:10px;right:10px;bottom:10px;justify-content:space-between;pointer-events:none;}
+#touch div {display:flex;gap:7px;pointer-events:auto;}
+.pedal {width:64px;border-radius:14px;font-size:15px;}
+.gas {background:#154a37;}
+.handbrake {width:54px;font-size:12px;line-height:1.1;}
+@media(max-width:370px){#touch .ctrl{width:46px;height:48px;} #touch div{gap:4px;}}
+.ctrl:active {background:#eee;color:#101410;}
+@media (pointer:coarse),(max-width:700px) {
+    #touch {display:flex;} #help {bottom:76px;} #stats {bottom:76px;}
+    #brand {display:none;} #raceAudio {top:12px;left:10px;}
+    #cameraBtn {min-height:42px;} #rearGlass {top:13%;}
+}
+@media(max-width:600px) {
+    .touring-screen {top:5%;right:3%;bottom:40%;grid-template-columns:1fr;grid-template-rows:auto auto;}
+    .touring-screen .touring-cluster {grid-row:auto;}
+    .route-tile {align-self:start;display:block;padding:0;border:0;}
+    .route-tile small {margin-right:.5em;}
+    .audio-tile {display:none;}
+    .touring-vents {left:39%;}
+}
+@media(max-height:480px) and (orientation:landscape) {
+    .touring-screen {top:3%;bottom:32%;font-size:11px;}
+    .console-tile {flex-direction:row;align-items:center;justify-content:start;gap:.5em;}
+    .touring-vents {top:76%;bottom:16%;}
+}
+
+#cockpitFrame {
+    --cabin-wash:rgba(227,235,243,.14); --bezel:#484e52; --screen-text:#f1f6fa;
+    --screen-glow:rgba(68,133,163,.08); --glass-sheen:rgba(255,255,255,.1);
+    --rim-light:brightness(1.12); --cast-shadow:6px 11px 6px #0009;
+}
+body[data-light="sunset"] #cockpitFrame {
+    --cabin-wash:rgba(255,170,85,.21); --glass-sheen:rgba(255,196,136,.13);
+    --rim-light:sepia(.21) brightness(1.04); --cast-shadow:11px 7px 5px #090604bb;
+}
+body[data-light="night"] #cockpitFrame {
+    --cabin-wash:rgba(75,116,159,.09); --bezel:#262f38; --screen-text:#add2db;
+    --glass-sheen:rgba(127,172,205,.035); --screen-glow:rgba(85,183,210,.24);
+    --rim-light:brightness(.70) saturate(.72) drop-shadow(1px -1px 1px #7291a588);
+    --cast-shadow:2px 6px 4px #000c;
+}
+#touringWheel {aspect-ratio:460/400;pointer-events:none;filter:var(--rim-light) drop-shadow(var(--cast-shadow));}
+.touring-dash::before {content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse at 17% 0%,var(--cabin-wash),transparent 62%);pointer-events:none;}
+body[data-light="night"] .touring-dash {background:linear-gradient(173deg,#171d24,#080c10 45%,#151c22 48%,#080b0f 55%);border-top-color:#384048;}
+.touring-screen {grid-template-rows:1fr;gap:0 4%;padding:0;border:0;box-shadow:none;background:none;}
+.touring-screen .touring-cluster,.console-display {
+    grid-row:auto;align-self:stretch;min-width:0;display:flex;flex-direction:column;justify-content:center;
+    padding:0 clamp(7px,1.2vw,22px);border:3px solid var(--bezel);border-bottom-color:#121519;
+    color:var(--screen-text);border-radius:10px;
+    background:linear-gradient(148deg,var(--glass-sheen),transparent 40%),linear-gradient(150deg,#131c22,#05090c 76%);
+    box-shadow:0 2px 1px #000,0 8px 9px #0009,0 0 18px var(--screen-glow),inset 0 1px 0 #ffffff23;
+}
+.touring-cluster .drive-readout {color:inherit;}
+.touring-cluster .drive-readout strong {color:inherit;}
+.rpm-line {display:flex;align-items:center;gap:.35em;}
+.touring-cluster #revBand {width:50%;}
+.console-display .console-tile {flex:1;justify-content:center;padding:0;border-left:0;}
+.console-display .route-tile {border-bottom:1px solid #36424a;}
+body[data-light="night"] .console-tile,body[data-light="night"] .console-tile small {color:var(--screen-text);}
+body[data-light="night"] .touring-vents {border-top-color:#546879;box-shadow:0 -2px 9px var(--screen-glow);}
+@media(max-width:600px) {
+    .touring-screen {grid-template-rows:1.5fr 1fr;gap:4px;}
+    .console-display .route-tile {border:0;align-self:center;align-content:center;}
+    .touring-screen .touring-cluster {display:block;align-content:center;}
+    .touring-cluster #revBand {display:inline-block;width:43%;}
+}

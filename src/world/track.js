@@ -160,7 +160,8 @@ export function createTrack({ THREE, renderer, scene, definition }) {
 
     const wallMaterial = new THREE.MeshStandardMaterial({ color: 0x7b8588, roughness: 0.78, metalness: 0.12, side: THREE.DoubleSide });
     function makeWall(offset) { const wallVertices = [], wallIndices = [], segments = 720; for (let i = 0; i <= segments; i++) { const t = i / segments, bottom = trackPoint(t, offset, 0.02), top = trackPoint(t, offset, 1.25); wallVertices.push(bottom.x, bottom.y, bottom.z, top.x, top.y, top.z); if (i < segments) { const k = i * 2; wallIndices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const geometry = new THREE.BufferGeometry(); geometry.setAttribute("position", new THREE.Float32BufferAttribute(wallVertices, 3)); geometry.setIndex(wallIndices); geometry.computeVertexNormals(); world.add(new THREE.Mesh(geometry, wallMaterial)); }
-    makeWall(TRACK_WIDTH / 2 + 1.5); makeWall(-TRACK_WIDTH / 2 - 1.5);
+    const wallOffset = TRACK_WIDTH / 2 + 1.5;
+    makeWall(wallOffset); makeWall(-wallOffset);
 
     const puddles = new THREE.Group(); puddles.userData.decorative = true; world.add(puddles); const puddleMaterial = new THREE.MeshPhysicalMaterial({ color: 0x66808b, transparent: true, opacity: 0.38, metalness: 0.35, roughness: 0.08, clearcoat: 0.8, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 32; i++) { const t = i / 32, frame = trackFrame(t), shape = new THREE.Shape(), length = 2.5 + (i % 5) * 0.7, width = 0.45 + (i % 4) * 0.22; for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2, x = Math.cos(a) * length * 0.5, y = Math.sin(a) * width * 0.5; j ? shape.lineTo(x, y) : shape.moveTo(x, y); } shape.closePath(); const geometry = new THREE.ShapeGeometry(shape), positions = geometry.attributes.position; for (let j = 0; j < positions.count; j++) { const along = positions.getX(j), side = positions.getY(j); positions.setXYZ(j, frame.p.x + frame.tan.x * along + frame.normal.x * side, frame.p.y + Math.tan(frame.bank) * side + 0.045, frame.p.z + frame.tan.z * along + frame.normal.z * side); } puddles.add(new THREE.Mesh(geometry, puddleMaterial)); }
@@ -241,5 +242,5 @@ export function createTrack({ THREE, renderer, scene, definition }) {
         const distance = Math.abs(road.offset);
         return THREE.MathUtils.lerp(road.y,groundY,THREE.MathUtils.smoothstep(distance,TRACK_WIDTH/2+2,TRACK_WIDTH/2+13));
     }
-    return { id: definition.id, definition, world, route, heightAt, roadSamples, mapRoutePoints, trackPoint, trackFrame, getRoadDistance, moveAlong, roadMat, puddles, rain, TRACK_WIDTH, setNight, dispose };
+    return { id: definition.id, definition, world, route, heightAt, roadSamples, mapRoutePoints, trackPoint, trackFrame, getRoadDistance, moveAlong, roadMat, puddles, rain, TRACK_WIDTH, wallOffset, setNight, dispose };
 }

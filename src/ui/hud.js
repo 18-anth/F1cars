@@ -41,7 +41,10 @@ export class Hud {
         const context = canvas.getContext("2d"); context.clearRect(0, 0, 300, 220); context.fillStyle = "#0a2532"; context.fillRect(0, 0, 300, 220);
         context.strokeStyle = "#d2c28d"; context.lineWidth = 18; context.beginPath(); track.mapRoutePoints.forEach((p, i) => i ? context.lineTo(p.x, p.y) : context.moveTo(p.x, p.y)); context.closePath(); context.stroke();
         context.strokeStyle = "#c4d7de"; context.lineWidth = 2; context.stroke(); const px = 150 + snapshot.position.x * 0.68, py = 110 + snapshot.position.z * 0.68;
-        context.fillStyle = "#26d8ff"; context.beginPath(); context.arc(px, py, 6, 0, Math.PI * 2); context.fill(); context.fillStyle = "#ff5b4d";
+        context.fillStyle = "#ff765c";
         rivals.forEach((rival) => { const p = track.route.getPointAt(rival.t); context.beginPath(); context.arc(150 + p.x * 0.68, 110 + p.z * 0.68, 4, 0, Math.PI * 2); context.fill(); });
+        context.save(); context.translate(px,py); context.rotate(Math.PI-(snapshot.heading || 0));
+        context.beginPath(); context.moveTo(0,-12); context.lineTo(8,8); context.lineTo(0,5); context.lineTo(-8,8); context.closePath();
+        context.fillStyle="#77efff"; context.fill(); context.strokeStyle="#092631"; context.lineWidth=2.5; context.stroke(); context.restore();
     }
 }

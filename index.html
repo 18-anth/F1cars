@@ -26,14 +26,14 @@
         <button id="cameraBtn" class="panel" type="button">CAM: PERSECUCIÓN</button>
         <button id="raceAudio" class="panel" popovertarget="mixPanel">Audio</button>
         <div id="impactFlash" aria-hidden="true"></div>
-        <div id="help" class="panel">
-            W / ↑ acelerar · S / ↓ frenar/reversa<br />A D / ← → dirección · ESPACIO freno de mano<br />
-            C cambiar cámara · N día/noche · R recolocar · ESC garaje
-        </div>
-        <canvas id="minimap" width="300" height="220"></canvas>
+        <details id="help" class="panel"><summary>Controles</summary>
+            <p><kbd>↑</kbd> Acelerar · <kbd>↓</kbd> Frenar<br><kbd>←</kbd> <kbd>→</kbd> Girar · También puedes usar WASD</p>
+            <p>Espacio · Freno de mano<br>C · Cambiar cámara<br>R · Recolocar coche<br>N · Ciclo día/noche<br>Esc · Garaje</p>
+        </details>
+        <canvas id="minimap" width="300" height="220" role="img" aria-label="Mapa del circuito con tu posición y los rivales"></canvas>
         <div id="touch">
-            <button class="ctrl" data-key="ArrowLeft">◀</button><button class="ctrl" data-key="Space">◆</button>
-            <button class="ctrl" data-key="ArrowRight">▶</button><button class="ctrl" data-key="ArrowUp">▲</button>
+            <div><button class="ctrl" data-key="ArrowLeft" aria-label="Girar a la izquierda">←</button><button class="ctrl" data-key="ArrowRight" aria-label="Girar a la derecha">→</button></div>
+            <div><button class="ctrl pedal handbrake" data-key="Space">Freno de mano</button><button class="ctrl pedal" data-key="ArrowDown">Freno</button><button class="ctrl pedal gas" data-key="ArrowUp">Gas</button></div>
         </div>
     </div>
 
@@ -64,8 +64,7 @@
             <div id="garageInfo">Deportivo equilibrado · aceleración y velocidad punta.</div>
             <div class="row"><button class="secondary" id="prevCar">◀ Vehículo</button><button class="secondary" id="nextCar">Vehículo ▶</button>
                 <button class="secondary" id="soundBtn">🔊 Sonido: activado</button></div>
-            <p class="sub">Consejo: mantén la trazada en las curvas peraltadas y aprovecha el rebufo de los rivales en las rectas.
-                La línea amarilla marca el límite interior del óvalo.</p>
+            <p class="sub">↑ Acelera · ↓ Frena · ← → Gira. En pantalla táctil, usa los pedales y las flechas.</p>
             <button class="primary" id="start">ARRANCAR MOTOR</button>
         </div>
     </div>
@@ -84,16 +83,18 @@
         <canvas id="rearGlass" width="224" height="56"></canvas>
         <div class="touring-dash">
             <div class="touring-screen">
-                <div class="touring-cluster"><small>RPM</small><meter id="revBand" min="0" max="9000" value="900"></meter>
-                    <div><strong id="cockpitSpeed">0</strong> km/h <b id="cockpitGear">1</b></div>
-                    <span id="cockpitRpm">900</span> rpm
+                <div class="touring-cluster">
+                    <div class="drive-readout"><strong id="cockpitSpeed">0</strong> km/h <span>Marcha <b id="cockpitGear">1</b></span></div>
+                    <div class="rpm-line"><meter id="revBand" min="0" max="9000" value="900"></meter> <span id="cockpitRpm">900</span> rpm</div>
                 </div>
-                <canvas id="dashMap" width="300" height="220"></canvas>
-                <div class="touring-media"><small>AUDIO</small><strong id="dashAudio"></strong><span id="dashTrack"></span></div>
+                <div class="console-display">
+                    <div class="console-tile route-tile"><small>Circuito</small><strong id="dashTrack"></strong></div>
+                    <div class="console-tile audio-tile"><small>Radio</small><strong id="dashAudio"></strong></div>
+                </div>
             </div>
             <div class="touring-vents"></div>
         </div>
-        <img id="touringWheel" src="./assets/cockpit-wheel.svg" alt="">
+        <object id="touringWheel" type="image/svg+xml" data="./assets/cockpit-wheel.svg" tabindex="-1" aria-hidden="true"></object>
     </div>
 
     <div id="raceOver"><div class="card"><h2>¡CARRERA<br />PERDIDA!</h2>

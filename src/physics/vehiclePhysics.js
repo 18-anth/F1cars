@@ -31,11 +31,12 @@ export class VehiclePhysics {
 
     impact(position, normal, speed, kind = "wall") {
         if (this.impactCooldown > 0) return;
-        const incoming = kind === "rival" ? speed : Math.max(Math.abs(speed), this.velocityVector.length()), approach = Math.abs(this.velocityVector.dot(normal)), relativeSpeed = incoming, strong = relativeSpeed >= 46 || (relativeSpeed >= 31 && approach >= 0.62);
+        const incoming = Math.abs(speed), approach = Math.abs(this.velocityVector.dot(normal));
+        const strong = kind === "wall" ? approach >= 16 : incoming >= 31;
         this.impactCooldown = strong ? 0.28 : 0.16; this.recovery = strong ? 0.82 : 0.28;
         const normalSpeed = this.velocityVector.dot(normal);
         this.velocityVector.addScaledVector(normal, -normalSpeed);
-        this.velocityVector.multiplyScalar(strong ? 0.22 : 0.75);
+        this.velocityVector.multiplyScalar(strong ? 0.22 : kind === "wall" ? 0.96 : 0.75);
         if (this.velocityVector.dot(this.forward()) < 0.4) this.velocityVector.set(0, 0, 0);
         this.player.showDamage(strong, position);
         this.syncSpeed();
@@ -45,9 +46,29 @@ export class VehiclePhysics {
     }
 
     collideWithTrack(road) {
-        if (Math.abs(road.offset) <= this.track.TRACK_WIDTH * 0.5 + 0.8 || Math.abs(this.velocity) < 4) return;
-        const frame = this.track.trackFrame(road.t), normal = frame.normal.clone().multiplyScalar(Math.sign(road.offset) || 1), impactPoint = this.track.trackPoint(road.t, Math.sign(road.offset) * (this.track.TRACK_WIDTH * 0.5 + 1.1), 0.14);
-        this.position.copy(this.track.trackPoint(road.t, Math.sign(road.offset) * (this.track.TRACK_WIDTH * 0.5 - 0.2), 0.025)); this.impact(impactPoint, normal, this.velocity, "wall");
+        const limit = this.track.wallOffset;
+        if (Math.abs(road.offset) < limit - 3) return road;
+        const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+        for (let pass = 0; pass < 4; pass++) {
+            let deepest = 0, hit;
+            for (const x of [-1.38, 1.38]) for (const z of [-2.45, 2.45]) {
+                const corner = {x:this.position.x+c*x+s*z, z:this.position.z-s*x+c*z};
+                const sample = this.track.getRoadDistance(corner);
+                const depth = Math.abs(sample.offset) - limit;
+                if (depth > deepest) { deepest = depth; hit = sample; }
+            }
+            if (!hit) break;
+            const side = Math.sign(hit.offset);
+            const normal = this.track.trackFrame(hit.t).normal.multiplyScalar(side);
+            this.position.addScaledVector(normal, -(deepest + 0.025));
+            const outward = this.velocityVector.dot(normal);
+            if (outward > 1 && !this.impactCooldown) {
+                this.impact(this.track.trackPoint(hit.t, side*limit, .45), normal, this.velocityVector.length());
+            }
+            const remaining = this.velocityVector.dot(normal);
+            if (remaining > 0) this.velocityVector.addScaledVector(normal, -remaining);
+        }
+        return this.track.getRoadDistance(this.position);
     }
 
     collideWithRivals() {
@@ -80,8 +101,9 @@ export class VehiclePhysics {
         const inputSteer = (controls.left ? 1 : 0) - (controls.right ? 1 : 0); this.steer = THREE.MathUtils.damp(this.steer, inputSteer, controls.handbrake ? 8 : 5.2, dt); const speedFactor = THREE.MathUtils.clamp(Math.abs(speedBefore) / 18, 0, 1); this.yaw += this.steer * speedFactor * dt * (speedBefore >= 0 ? 1 : -1) * Math.min(1.55, Math.abs(speedBefore) / tune.wheelBase) * 0.42;
         const lateralSpeed = this.velocityVector.dot(right); const lateralForce = THREE.MathUtils.clamp(-lateralSpeed * tune.mass * (wet ? 4.2 : 6.5) * spec.grip, -tractionLimit, tractionLimit); this.velocityVector.addScaledVector(right, lateralForce / tune.mass * dt);
         const drag = THREE.MathUtils.clamp(tune.drag * this.velocityVector.length(), 0, 0.22); this.velocityVector.multiplyScalar(1 - drag * dt); const maxSpeed = spec.max * (wet ? 0.9 : 1); if (this.velocityVector.length() > maxSpeed) this.velocityVector.setLength(maxSpeed);
-        this.syncSpeed(); this.position.addScaledVector(this.velocityVector, dt); const road = this.track.getRoadDistance(this.position); this.collideWithTrack(road); this.syncSpeed(); if (road.d > 10) this.velocityVector.multiplyScalar(Math.max(0, 1 - (spec.name === "Rally X" ? 0.12 : 0.26) * dt)); else if (wet) this.velocityVector.multiplyScalar(1 - 0.018 * dt); this.collideWithRivals();
-        const correctedRoad = this.track.getRoadDistance(this.position); if (this.recovery > 0.2 && Math.abs(this.velocity) < 34) { const recoveryTangent = this.track.route.getTangentAt(correctedRoad.t); this.yaw = dampAngle(this.yaw, Math.atan2(recoveryTangent.x, recoveryTangent.z), 1.8, dt); }
+        this.syncSpeed(); this.position.addScaledVector(this.velocityVector, dt); const road = this.track.getRoadDistance(this.position); this.syncSpeed(); if (road.d > 10) this.velocityVector.multiplyScalar(Math.max(0, 1 - (spec.name === "Rally X" ? 0.12 : 0.26) * dt)); else if (wet) this.velocityVector.multiplyScalar(1 - 0.018 * dt); this.collideWithRivals();
+        let correctedRoad = this.track.getRoadDistance(this.position); if (this.recovery > 0.2 && Math.abs(this.velocity) < 34) { const recoveryTangent = this.track.route.getTangentAt(correctedRoad.t); this.yaw = dampAngle(this.yaw, Math.atan2(recoveryTangent.x, recoveryTangent.z), 1.8, dt); }
+        correctedRoad = this.collideWithTrack(correctedRoad);
         this.syncSpeed();
         this.player.root.position.copy(this.position);
         groundVehicle(this.player.root,this.player.wheels,this.track,correctedRoad.t,this.yaw,-1);
@@ -92,5 +114,5 @@ export class VehiclePhysics {
         this.camera.update(dt, { position: this.position, forward: this.forward(), speed: this.velocity }); return this.snapshot(correctedRoad);
     }
 
-    snapshot(road = this.track.getRoadDistance(this.position)) { return { speed: Math.abs(this.velocity), gear: this.velocity < 0 ? "R" : Math.min(6, 1 + Math.floor(Math.abs(this.velocity) / 13)), distance: this.distance, clock: this.elapsed, road, position: this.position, velocity: this.velocity, steer: this.steer }; }
+    snapshot(road = this.track.getRoadDistance(this.position)) { return { heading: this.yaw, speed: Math.abs(this.velocity), gear: this.velocity < 0 ? "R" : Math.min(6, 1 + Math.floor(Math.abs(this.velocity) / 13)), distance: this.distance, clock: this.elapsed, road, position: this.position, velocity: this.velocity, steer: this.steer }; }
 }
