@@ -6,11 +6,21 @@ const profiles = {
     supra: { body:[[-2.24,.65,.62],[-1.96,.95,.78],[-1.42,1.05,.98],[-.55,.92,.90],[.43,.92,.94],[1.39,1.13,1.09],[1.97,.98,1.06],[2.14,.84,1.09]], glass:[[-.66,.82,.89],[.01,.65,1.43],[.54,.64,1.47],[.97,.70,1.39],[1.61,.85,1.05]] }
 };
 
-export function buildRoadCar(T, group, type, paint, brakes) {
+export function buildRoadCar(T, group, type, materials, brakes) {
     const profile = profiles[type];
     if (!profile) return false;
+    const { paint, carbon } = materials;
     const trim = new T.MeshStandardMaterial({color:0x202328,roughness:.52});
-    const glass = new T.MeshPhysicalMaterial({color:0x233642,metalness:.55,roughness:.15,clearcoat:1});
+    const glass = new T.MeshPhysicalMaterial({
+        color:0x233642,
+        metalness:.08,
+        roughness:.13,
+        clearcoat:1,
+        clearcoatRoughness:.08,
+        transparent:true,
+        opacity:.66,
+        depthWrite:false,
+    });
     const red = new T.MeshStandardMaterial({color:0xac1218,emissive:0xa20b0f});
     const white = new T.MeshStandardMaterial({color:0xecf7ff,emissive:0xbbdeff});
     brakes.push(red);
@@ -90,7 +100,7 @@ export function buildRoadCar(T, group, type, paint, brakes) {
     for(const side of [-1,1]){
         box(side*.96,1.09,-.43,.22,.115,.24,paint);
         box(side*.976,.88,.24,.035,.035,.17,trim);
-        box(side*.86,.30,0,.16,.11,1.85,trim);
+        box(side*.86,.30,0,.16,.11,1.85,carbon);
         const lamp=box(side*.64,.69,front,.41,.073,.10,white);lamp.rotation.z=side*.12;
         if(type==='gtr'){
             for(const x of [.52,.83]) mesh(new T.TorusGeometry(x>.7?.119:.095,.032,8,24),red,side*x,.76,rear+.025);
@@ -101,7 +111,7 @@ export function buildRoadCar(T, group, type, paint, brakes) {
         }
         mesh(new T.CylinderGeometry(.079,.079,.15,16),trim,side*.69,.33,rear).rotation.x=Math.PI/2;
     }
-    if(type==='gtr') box(0,1.24,rear-.22,2.02,.075,.29,paint);
-    if(type==='corolla') box(0,1.51,1.60,1.49,.075,.25,paint);
+    if(type==='gtr') box(0,1.24,rear-.22,2.02,.075,.29,carbon);
+    if(type==='corolla') box(0,1.51,1.60,1.49,.075,.25,carbon);
     return true;
 }

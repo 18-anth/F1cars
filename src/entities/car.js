@@ -1,5 +1,12 @@
 import { buildRoadCar } from "./roadCars.js";
 import { ResourceScope } from "../core/resourceScope.js";
+import { clearVehicleMaterialCache, createVehicleMaterials } from "../materials/vehicleMaterials.js";
+import { clearVehicleTextureCache } from "../materials/vehicleTextureLibrary.js";
+import {
+    applyVehicleCustomization,
+    createDefaultVehicleCustomization,
+    mergeVehicleCustomization,
+} from "../materials/vehicleCustomization.js";
 
 export const CAR_SPECS = {
     corolla: {name:"Toyota Corolla Hatchback",color:0x219780,max:59,acc:22,grip:1.05,desc:"Compacto de cinco puertas, techo alto y alerón sobre el portón."},
@@ -10,18 +17,7 @@ export const CAR_SPECS = {
     classic: { name: "Retro 68", color: 0xd83c35, max: 58, acc: 22, grip: 0.88, desc: "Clásico · derrapes divertidos y conducción relajada." },
 };
 
-function paintMaterial(THREE, color, quality) {
-    if (quality === "low") return new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.4 });
-    const high = quality === "high";
-    return new THREE.MeshPhysicalMaterial({
-        color, metalness: high ? 0.68 : 0.62, roughness: high ? 0.26 : 0.3,
-        clearcoat: high ? 1 : 0.8, clearcoatRoughness: high ? 0.1 : 0.14,
-        envMapIntensity: high ? 1 : 0.8
-    });
-}
-
-function alloyWheel(THREE, parent, side, radius, depth) {
-    const metal = new THREE.MeshStandardMaterial({color: 0xb9c6ca, metalness: 0.8, roughness: 0.26});
+function alloyWheel(THREE, parent, side, radius, depth, metal) {
     const face = new THREE.Group();
     face.position.x = side * depth;
     face.rotation.y = Math.PI / 2;
@@ -39,14 +35,18 @@ let shadowTexture;
 let brakeHalo;
 let sharedResources = new ResourceScope();
 
-function trackSharedTexture(texture) {
+function trackSharedResource(resource) {
     if (sharedResources.disposed) sharedResources = new ResourceScope();
-    sharedResources.trackTexture(texture);
+    sharedResources.track(resource);
 }
+
+const trackSharedTexture = trackSharedResource;
 
 export function disposeSharedCarResources() {
     sharedResources.dispose();
     sharedResources = new ResourceScope();
+    clearVehicleTextureCache();
+    clearVehicleMaterialCache();
     shadowTexture = undefined;
     brakeHalo = undefined;
 }
@@ -99,19 +99,39 @@ export function installRoadLighting(T, root, forwardSign) {
     trackVehicleResource(root, shadow);
     return beams;
 }
-export function createPlayerCar({ THREE, world, type = "sport", quality = "high" }) {
+export function createPlayerCar({ THREE, world, type = "sport", quality = "high", customization: initialCustomization = {} }) {
     const root = new THREE.Group(); world.add(root);
     const visual = new THREE.Group(); root.add(visual);
     const cockpit = new THREE.Group(); root.add(cockpit);
     const lifetimeResources = new ResourceScope();
     root.userData.resourceScope = lifetimeResources;
     let visualResources = new ResourceScope();
+    let vinylResources = new ResourceScope();
     let destroyed = false;
     let bodyMaterial;
+    let materials;
+    let materialVariants = new Map();
+    let vinylUvScale = [1, 1];
+    let customization = mergeVehicleCustomization(createDefaultVehicleCustomization(CAR_SPECS[type].color), initialCustomization);
+    let hasCustomPrimaryColor = initialCustomization.primaryColor !== undefined;
     const wheels = [], frontWheels = [], brakeLights = [];
     const spec = () => CAR_SPECS[type];
     function assertAlive() {
         if (destroyed) throw new Error("This vehicle has been disposed.");
+    }
+
+    function applyCustomization() {
+        vinylResources = applyVehicleCustomization({
+            THREE,
+            root: visual,
+            materials,
+            customization,
+            quality,
+            resourceScope: visualResources,
+            variants: materialVariants,
+            vinylScope: vinylResources,
+            uvScale: vinylUvScale,
+        });
     }
 
     function addLimb(group, start, end, radius, material) {
@@ -161,11 +181,20 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
     function build() {
         assertAlive();
         visualResources.dispose();
+        vinylResources.dispose();
         while (visual.children.length) visual.remove(visual.children[0]);
         visualResources = new ResourceScope();
+        vinylResources = new ResourceScope();
+        materialVariants = new Map();
         wheels.length = 0; frontWheels.length = 0; brakeLights.length = 0;
-        bodyMaterial = paintMaterial(THREE, spec().color, quality);
-        const roadCar = buildRoadCar(THREE, visual, type, bodyMaterial, brakeLights);
+        materials = createVehicleMaterials(THREE, {
+            type, color: spec().color, quality,
+            trackTexture: trackSharedTexture,
+            trackMaterial: trackSharedResource,
+        });
+        bodyMaterial = materials.paint;
+        const roadCar = buildRoadCar(THREE, visual, type, materials, brakeLights);
+        vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
         if (!roadCar) {
         const bodyShape = new THREE.Shape();
         bodyShape.moveTo(-0.77, -2.28); bodyShape.lineTo(0.77, -2.28); bodyShape.lineTo(1.02, -1.82); bodyShape.lineTo(1.12, -1.05); bodyShape.lineTo(1.08, 1.45); bodyShape.lineTo(0.82, 2.18); bodyShape.lineTo(-0.82, 2.18); bodyShape.lineTo(-1.08, 1.45); bodyShape.lineTo(-1.12, -1.05); bodyShape.lineTo(-1.02, -1.82); bodyShape.closePath();
@@ -173,7 +202,16 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         const body = new THREE.Mesh(bodyGeometry, bodyMaterial); body.position.y = 0.55; body.castShadow = true; body.receiveShadow = true; visual.add(body);
         const cabinShape = new THREE.Shape(); cabinShape.moveTo(-0.64, -0.67); cabinShape.lineTo(0.64, -0.67); cabinShape.lineTo(0.72, -0.32); cabinShape.lineTo(0.65, 0.68); cabinShape.lineTo(0.48, 1.05); cabinShape.lineTo(-0.48, 1.05); cabinShape.lineTo(-0.65, 0.68); cabinShape.lineTo(-0.72, -0.32); cabinShape.closePath();
         const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, { depth: 0.72, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 }); cabinGeometry.translate(0, 0, -0.36); cabinGeometry.rotateX(-Math.PI / 2);
-        const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshStandardMaterial({ color: 0x1a3a4b, metalness: 0.38, roughness: quality === "low" ? 0.28 : 0.13 })); cabin.position.y = 1.02; cabin.castShadow = true; visual.add(cabin);
+        const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshPhysicalMaterial({
+            color: 0x1a3a4b,
+            metalness: 0.05,
+            roughness: quality === "low" ? 0.24 : 0.16,
+            clearcoat: 1,
+            clearcoatRoughness: 0.08,
+            transparent: true,
+            opacity: 0.66,
+            depthWrite: false,
+        })); cabin.position.y = 1.02; cabin.castShadow = true; visual.add(cabin);
         const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), bodyMaterial); hood.position.set(0, 1.2, -1.33); visual.add(hood);
         const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 })); bumper.position.set(0, 0.43, -2.26); visual.add(bumper);
         }
@@ -181,9 +219,9 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         for (const x of [-1, 1]) for (const z of [-1.46, 1.46]) {
             const wheel = new THREE.Group(); wheel.position.set(x * 1.17, 0.46, z); visual.add(wheel);
             if (roadCar) wheel.position.x = x * (type === "corolla" ? .86 : .94);
-            alloyWheel(THREE, wheel, x, 0.29, 0.21);
-            const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.34, quality === "low" ? 14 : 24), tireMat); tire.rotation.z = Math.PI / 2; tire.castShadow = true; wheel.add(tire);
-            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), rimMat); hub.rotation.z = Math.PI / 2; wheel.add(hub);
+            alloyWheel(THREE, wheel, x, 0.29, 0.21, materials.alloy);
+            const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.34, quality === "low" ? 14 : 24), materials.rubber); tire.rotation.z = Math.PI / 2; tire.castShadow = true; wheel.add(tire);
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), materials.alloy); hub.rotation.z = Math.PI / 2; wheel.add(hub);
             wheels.push(wheel); if (z < 0) frontWheels.push(wheel);
         }
         if (!roadCar) {
@@ -192,14 +230,31 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
                 const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
                 const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial); tail.position.set(x, 0.78, 2.2); visual.add(tail); brakeLights.push(tailMaterial);
             }
-            const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), new THREE.MeshStandardMaterial({ color: 0x171a1d, metalness: 0.5, roughness: 0.3 })); spoiler.position.set(0, 1.3, 1.98); spoiler.castShadow = true; visual.add(spoiler);
+            const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), materials.carbon); spoiler.position.set(0, 1.3, 1.98); spoiler.castShadow = true; visual.add(spoiler);
         }
+        applyCustomization();
         visualResources.track(visual);
     }
     buildCockpit();
     build();
     return {
         root, visual, cockpit, wheels, frontWheels, brakeLights,
+        get customization() {
+            assertAlive();
+            return { ...customization, vinyl: customization.vinyl ? { ...customization.vinyl } : null };
+        },
+        setCustomization(patch) {
+            assertAlive();
+            customization = mergeVehicleCustomization(customization, patch);
+            if (patch.primaryColor !== undefined) hasCustomPrimaryColor = true;
+            applyCustomization();
+        },
+        resetCustomization() {
+            assertAlive();
+            customization = createDefaultVehicleCustomization(CAR_SPECS[type].color);
+            hasCustomPrimaryColor = false;
+            applyCustomization();
+        },
         showDamage(strong, contact) {
             assertAlive();
             const body = visual.children[0];
@@ -228,7 +283,13 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             body.userData.dented = false;
         },
         get spec() { assertAlive(); return spec(); },
-        setType(next) { assertAlive(); if (type === next) return; type = next; build(); },
+        setType(next) {
+            assertAlive();
+            if (type === next) return;
+            type = next;
+            if (!hasCustomPrimaryColor) customization.primaryColor = CAR_SPECS[next].color;
+            build();
+        },
         setQuality(next) { assertAlive(); if (quality === next) return; quality = next; build(); },
         updateVisual(dt, { steer = 0, speed = 0, braking = false, acceleration = 0, elapsed = 0 }) {
             assertAlive();
@@ -244,6 +305,7 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             destroyed = true;
             root.parent?.remove(root);
             visualResources.dispose();
+            vinylResources.dispose();
             lifetimeResources.dispose();
             visual.clear();
             cockpit.clear();
@@ -259,7 +321,7 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         },
     };
 }
-export function createRivalCar({ THREE, world, color, type = "gtr", quality = "high" }) {
+export function createRivalCar({ THREE, world, color, type = "gtr", quality = "high", customization: initialCustomization = {} }) {
     const group = new THREE.Group();
     group.userData.wheels = [];
     group.userData.brakes=[];
@@ -269,31 +331,74 @@ export function createRivalCar({ THREE, world, color, type = "gtr", quality = "h
     const lifetimeResources = new ResourceScope();
     group.userData.resourceScope = lifetimeResources;
     let visualResources = new ResourceScope();
+    let vinylResources = new ResourceScope();
+    let materials;
+    let materialVariants = new Map();
+    let vinylUvScale = [0.25, 0.25];
+    let customization = mergeVehicleCustomization(createDefaultVehicleCustomization(color), initialCustomization);
     let destroyed = false;
     function assertAlive() {
         if (destroyed) throw new Error("This vehicle has been disposed.");
     }
+    function applyCustomization() {
+        vinylResources = applyVehicleCustomization({
+            THREE,
+            root: visual,
+            materials,
+            customization,
+            quality,
+            resourceScope: visualResources,
+            variants: materialVariants,
+            vinylScope: vinylResources,
+            uvScale: vinylUvScale,
+        });
+    }
     function build() {
         assertAlive();
         visualResources.dispose();
+        vinylResources.dispose();
         visual.clear();
         visualResources = new ResourceScope();
+        vinylResources = new ResourceScope();
+        materialVariants = new Map();
         group.userData.wheels.length = 0;
         group.userData.brakes.length = 0;
-        buildRoadCar(THREE, visual, type, paintMaterial(THREE, color, quality), group.userData.brakes);
-        const rubber = new THREE.MeshStandardMaterial({color:0x151618, roughness:0.93});
+        materials = createVehicleMaterials(THREE, {
+            type, color, quality,
+            trackTexture: trackSharedTexture,
+            trackMaterial: trackSharedResource,
+        });
+        const roadCar = buildRoadCar(THREE, visual, type, materials, group.userData.brakes);
+        vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
         for (const side of [-1,1]) for (const axle of [-1.46,1.46]) {
             const geometry = new THREE.CylinderGeometry(.43,.43,.33,quality === "low" ? 14 : 24);
             geometry.rotateZ(Math.PI/2);
-            const wheel = new THREE.Mesh(geometry,rubber);
+            const wheel = new THREE.Mesh(geometry,materials.rubber);
             wheel.position.set(side*(type === "corolla" ? .86 : .94),.44,axle);
-            alloyWheel(THREE,wheel,side,.28,.17);
+            alloyWheel(THREE,wheel,side,.28,.17,materials.alloy);
             visual.add(wheel); group.userData.wheels.push(wheel);
         }
+        applyCustomization();
         visualResources.track(visual);
     }
     build();
     world.add(group);
+    Object.defineProperty(group, "customization", {
+        get() {
+            assertAlive();
+            return { ...customization, vinyl: customization.vinyl ? { ...customization.vinyl } : null };
+        },
+    });
+    group.setCustomization = (patch) => {
+        assertAlive();
+        customization = mergeVehicleCustomization(customization, patch);
+        applyCustomization();
+    };
+    group.resetCustomization = () => {
+        assertAlive();
+        customization = createDefaultVehicleCustomization(color);
+        applyCustomization();
+    };
     group.setType = (next) => { assertAlive(); if (type === next) return; type = next; build(); };
     group.setQuality = (next) => { assertAlive(); if (quality === next) return; quality = next; build(); };
     group.dispose = () => {
@@ -302,6 +407,7 @@ export function createRivalCar({ THREE, world, color, type = "gtr", quality = "h
         group.userData.disposed = true;
         group.parent?.remove(group);
         visualResources.dispose();
+        vinylResources.dispose();
         lifetimeResources.dispose();
         visual.clear();
         group.clear();

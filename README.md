@@ -81,3 +81,57 @@ Run the dependency-free ownership tests with:
 ```powershell
 node --experimental-default-type=module --test tests
 ```
+
+## Texturas PBR de vehículos
+
+La biblioteca de texturas procedurales y el ensamblado de materiales viven en
+`src/materials/vehicleTextureLibrary.js` y `src/materials/vehicleMaterials.js`.
+Generan mapas locales `DataTexture` (albedo, roughness, metalness y normal)
+sin descargar imágenes ni añadir dependencias. Los mapas de color usan
+`SRGBColorSpace`; los mapas de datos usan `NoColorSpace`. Mipmaps y repetición
+controlada reducen aliasing en carrocerías, fibra de carbono, caucho y llantas.
+El formato actual es RGBA8 procedural en memoria; no se cargan archivos raster.
+Al añadir imágenes locales, admite PNG/WebP para color con transparencia y
+mapas de datos sin pérdida; evita JPEG para normal, roughness y metalness.
+
+`createVehicleMaterials` crea los materiales específicos y `car.js` registra
+sus materiales con el alcance de vida del vehículo. Los mapas y los materiales
+base de caucho, llanta y carbono se comparten en cachés por calidad, retenidas
+en el alcance global de autos y liberadas por `disposeSharedCarResources()`
+después de destruir los vehículos. Baja usa mapas esenciales a 128²; media
+añade normales seleccionadas a 256²; alta usa mapas PBR completos a 512².
+No se crean mapas AO: las geometrías no tienen UV2 ni hay datos AO horneados
+útiles.
+`VEHICLE_MATERIAL_PROFILES` asigna a cada vehículo su conjunto de familias de
+textura y parámetros base de pintura. Las escamas metalizadas son sutiles,
+con variación acotada de roughness y clearcoat; el acabado `pearl` simula
+iridiscencia PBR, mientras `matte` reduce metalness y clearcoat. Se mantiene
+una textura de pintura neutra para tintar por vehículo. La fibra usa un tejido
+bidireccional de escala fina y mapas normales; los neumáticos incluyen relieve
+de banda y marcas de flanco sin añadir polígonos.
+
+Los vehículos devueltos por `createPlayerCar` y `createRivalCar` exponen
+`setCustomization(patch)`, `resetCustomization()` y una propiedad de lectura
+`customization`. Los campos disponibles son `primaryColor`, `secondaryColor`,
+`finish` (`metallic`, `pearl`, `matte`), `carbonFiber`, `carbonColor`,
+`wheelColor` y `vinyl`. Por ejemplo:
+
+```js
+player.setCustomization({
+  primaryColor: "#0b68d1",
+  secondaryColor: "#f6c900",
+  finish: "pearl",
+  wheelColor: 0x222831,
+  vinyl: { number: "27", stripes: true, pattern: "speed", logo: "KUKIS" },
+});
+```
+
+El cambio de color o acabado modifica materiales existentes; solo una
+personalización que afecte fibra o llantas crea una variante de material por
+vehículo. Los vinilos se rasterizan como `CanvasTexture` por vehículo y se
+mezclan en el shader sobre UV existentes; no duplican superficies ni producen
+z-fighting. Cada textura personalizada pertenece a su `ResourceScope` y se
+libera al sustituir el diseño o destruir el auto; las texturas PBR comunes
+siguen compartidas. Para añadir materiales, amplía `createVehicleMaterials`;
+para nuevos mapas, añade el generador/caché en `vehicleTextureLibrary.js` y
+regístralo mediante `trackTexture`.
