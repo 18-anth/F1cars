@@ -1,9 +1,23 @@
+// Per-track gain keeps the quieter original themes level with the new recordings.
+const GARAGE_TRACK = { file: "menu-theme.wav", title: "Garaje", gain: 0.46 };
+const RACE_TRACKS = [
+    { file: "recta-solar.wav", title: "Recta solar", gain: 0.33 },
+    { file: "curva-de-neon.wav", title: "Curva de neón", gain: 0.29 },
+    { file: "asfalto-rojo.wav", title: "Asfalto rojo", gain: 0.24 },
+    { file: "race-theme.wav", title: "Tema de carrera", gain: 0.62 },
+    { file: "pulso-de-lluvia.wav", title: "Pulso de lluvia", gain: 0.35 },
+    { file: "ultima-chicana.wav", title: "Última chicana", gain: 0.25 },
+];
+
 export class AudioManager {
     constructor() {
-        this.levels = { master:0.72, sfx:0.82, music: 0.25, engine: 0.55, ambience: 0.16 };
+        this.levels = { master:0.72, sfx:0.82, music: 0.32, engine: 0.55, ambience: 0.16 };
         this.context = null; this.master = null; this.musicBus = null; this.engineBus = null; this.sfxBus = null; this.ambienceBus = null;
-        this.buffers = {}; this.musicSource = null; this.engineSource = null; this.engineOscillator = null; this.engineHarmonic = null; this.engineGain = null;
-        this.turboSource = null; this.turboGain = null; this.windSource = null; this.windGain = null; this.enabled = true; this.lastGear = null; this.lastBraking = false; this.skidCooldown = 0; this.loaded = false;
+        this.buffers = {}; this.engineSource = null; this.engineOscillator = null; this.engineHarmonic = null; this.engineGain = null;
+        this.musicPlayer = null;
+        this.currentTrack = null;
+        this.nextRaceIndex = 0;
+        this.turboSource = null; this.turboGain = null; this.windSource = null; this.windGain = null; this.enabled = true; this.lastGear = null; this.lastBraking = false; this.skidCooldown = 0;
     }
 
     setVolume(channel, level) {
@@ -24,16 +38,24 @@ export class AudioManager {
             this.sfxBus = this.context.createGain(); this.sfxBus.gain.value = this.levels.sfx;
             this.ambienceBus = this.context.createGain(); this.ambienceBus.gain.value = this.levels.ambience;
             this.musicBus.connect(this.master); this.engineBus.connect(this.master); this.sfxBus.connect(this.master); this.ambienceBus.connect(this.master); this.master.connect(compressor); compressor.connect(this.context.destination);
-            await this.loadBuffers(); this.buildEngineLayers();
+            this.musicPlayer = new Audio();
+            const musicInput = this.context.createMediaElementSource(this.musicPlayer);
+            this.trackGain = this.context.createGain();
+            musicInput.connect(this.trackGain);
+            this.trackGain.connect(this.musicBus);
+            this.musicPlayer.onended = () => this.playNextRaceTrack();
+            this.engineReady = this.loadEngineBuffer().then(() => this.buildEngineLayers());
         }
         if (this.context.state === "suspended") await this.context.resume();
+        await this.engineReady;
         return true;
     }
 
-    async loadBuffers() {
-        const files = { menu: "./assets/audio/menu-theme.wav", race: "./assets/audio/race-theme.wav", engine: "./assets/audio/engine-loop.wav" };
-        await Promise.all(Object.entries(files).map(async ([key, url]) => { try { const response = await fetch(url); if (response.ok) this.buffers[key] = await this.context.decodeAudioData(await response.arrayBuffer()); } catch { /* audio assets are optional */ } }));
-        this.loaded = true;
+    async loadEngineBuffer() {
+        try {
+            const response = await fetch("./assets/audio/engine-loop.wav");
+            if (response.ok) this.buffers.engine = await this.context.decodeAudioData(await response.arrayBuffer());
+        } catch { /* The synthesized engine layers also work on their own. */ }
     }
 
     buildEngineLayers() {
@@ -48,15 +70,29 @@ export class AudioManager {
         this.windSource = this.context.createBufferSource(); this.windSource.buffer = noise; this.windSource.loop = true; const windFilter = this.context.createBiquadFilter(); windFilter.type = "highpass"; windFilter.frequency.value = 900; this.windGain = this.context.createGain(); this.windGain.gain.value = 0; this.windSource.connect(windFilter); windFilter.connect(this.windGain); this.windGain.connect(this.ambienceBus); this.windSource.start(now);
     }
 
-    fadeMusic(name) {
-        if (!this.context || !this.buffers[name]) return;
-        const now = this.context.currentTime;
-        if (this.musicSource) { this.musicSource.stop(now + 0.65); this.musicSource = null; }
-        const source = this.context.createBufferSource(), gain = this.context.createGain(); source.buffer = this.buffers[name]; source.loop = true; source.connect(gain); gain.connect(this.musicBus); gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(0.34, now + 0.8); source.start(now); this.musicSource = source;
+    playTrack(track, attemptsLeft = 1) {
+        if (!this.musicPlayer) return;
+        this.currentTrack = track;
+        this.trackGain.gain.value = track.gain;
+        this.musicPlayer.loop = track === GARAGE_TRACK;
+        this.musicPlayer.src = "./assets/audio/" + track.file;
+        this.musicPlayer.play().catch(error => {
+            if (this.currentTrack !== track || error.name === "AbortError") return;
+            this.currentTrack = null;
+            if (error.name === "NotSupportedError" && attemptsLeft > 1) {
+                this.playNextRaceTrack(attemptsLeft - 1);
+            }
+        });
     }
 
-    startMenuMusic() { this.fadeMusic("menu"); }
-    startRaceMusic() { this.fadeMusic("race"); this.playLaunch(); }
+    playNextRaceTrack(attemptsLeft = RACE_TRACKS.length) {
+        const track = RACE_TRACKS[this.nextRaceIndex];
+        this.nextRaceIndex = (this.nextRaceIndex + 1) % RACE_TRACKS.length;
+        this.playTrack(track, attemptsLeft);
+    }
+
+    startMenuMusic() { this.playTrack(GARAGE_TRACK); }
+    startRaceMusic() { this.playNextRaceTrack(); this.playLaunch(); }
     pauseEngine() { if (!this.context) return; const now = this.context.currentTime; this.engineGain?.gain.setTargetAtTime(0, now, 0.08); this.turboGain?.gain.setTargetAtTime(0, now, 0.08); this.windGain?.gain.setTargetAtTime(0, now, 0.08); }
 
     setEnabled(value) { this.enabled = value; if (this.master && this.context) this.master.gain.setTargetAtTime(value ? this.levels.master : 0, this.context.currentTime, 0.04); }
