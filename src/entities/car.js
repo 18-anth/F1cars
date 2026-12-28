@@ -1,4 +1,5 @@
 import { buildRoadCar } from "./roadCars.js";
+import { ResourceScope } from "../core/resourceScope.js";
 
 export const CAR_SPECS = {
     corolla: {name:"Toyota Corolla Hatchback",color:0x219780,max:59,acc:22,grip:1.05,desc:"Compacto de cinco puertas, techo alto y alerón sobre el portón."},
@@ -36,6 +37,26 @@ function alloyWheel(THREE, parent, side, radius, depth) {
 
 let shadowTexture;
 let brakeHalo;
+let sharedResources = new ResourceScope();
+
+function trackSharedTexture(texture) {
+    if (sharedResources.disposed) sharedResources = new ResourceScope();
+    sharedResources.trackTexture(texture);
+}
+
+export function disposeSharedCarResources() {
+    sharedResources.dispose();
+    sharedResources = new ResourceScope();
+    shadowTexture = undefined;
+    brakeHalo = undefined;
+}
+
+function trackVehicleResource(parent, resource) {
+    const scope = parent.userData.resourceScope;
+    if (!scope) throw new Error("Vehicle resources must be tracked by their owning ResourceScope.");
+    scope.track(resource);
+}
+
 export function brakeGlow(T, parent, forwardSign, strength) {
     if (!parent.userData.stopGlows) {
         if (!brakeHalo) {
@@ -43,6 +64,7 @@ export function brakeGlow(T, parent, forwardSign, strength) {
             const ctx=c.getContext("2d"), g=ctx.createRadialGradient(16,16,0,16,16,16);
             g.addColorStop(0,"#ffb58e"); g.addColorStop(.22,"rgba(255,44,20,.55)"); g.addColorStop(1,"rgba(255,12,0,0)");
             ctx.fillStyle=g; ctx.fillRect(0,0,32,32); brakeHalo=new T.CanvasTexture(c);
+            trackSharedTexture(brakeHalo);
         }
         const material=new T.SpriteMaterial({map:brakeHalo,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
         parent.userData.stopGlows=[-1,1].map(side=>{
@@ -50,6 +72,7 @@ export function brakeGlow(T, parent, forwardSign, strength) {
             glow.position.set(side*.72,.78,-forwardSign*2.26);
             glow.scale.set(.62,.31,1); parent.add(glow); return glow;
         });
+        trackVehicleResource(parent, material);
     }
     for (const glow of parent.userData.stopGlows) glow.visible=strength;
 }
@@ -62,23 +85,34 @@ export function installRoadLighting(T, root, forwardSign) {
         beams.add(lamp,lamp.target);
     }
     root.add(beams); beams.visible=false;
+    root.userData.roadBeams = beams;
     if(!shadowTexture) {
         const canvas=document.createElement("canvas"); canvas.width=canvas.height=64;
         const ctx=canvas.getContext("2d"), shade=ctx.createRadialGradient(32,32,8,32,32,32);
         shade.addColorStop(0,"rgba(0,0,0,.85)"); shade.addColorStop(.7,"rgba(0,0,0,.47)"); shade.addColorStop(1,"transparent");
         ctx.fillStyle=shade; ctx.fillRect(0,0,64,64); shadowTexture=new T.CanvasTexture(canvas);
+        trackSharedTexture(shadowTexture);
     }
     const shadow=new T.Mesh(new T.PlaneGeometry(3.3,5.8),new T.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
     shadow.rotation.x=-Math.PI/2; shadow.position.y=.032; root.add(shadow);
+    trackVehicleResource(root, beams);
+    trackVehicleResource(root, shadow);
     return beams;
 }
 export function createPlayerCar({ THREE, world, type = "sport", quality = "high" }) {
     const root = new THREE.Group(); world.add(root);
     const visual = new THREE.Group(); root.add(visual);
     const cockpit = new THREE.Group(); root.add(cockpit);
+    const lifetimeResources = new ResourceScope();
+    root.userData.resourceScope = lifetimeResources;
+    let visualResources = new ResourceScope();
+    let destroyed = false;
     let bodyMaterial;
     const wheels = [], frontWheels = [], brakeLights = [];
     const spec = () => CAR_SPECS[type];
+    function assertAlive() {
+        if (destroyed) throw new Error("This vehicle has been disposed.");
+    }
 
     function addLimb(group, start, end, radius, material) {
         const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end), direction = b.clone().sub(a);
@@ -121,19 +155,14 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         addLimb(cockpit, [-0.62, 1.42, 1.05], [0, 1.58, 1.05], 0.035, carbon);
         addLimb(cockpit, [0.62, 1.42, 1.05], [0, 1.58, 1.05], 0.035, carbon);
         cockpit.userData.steeringWheel = wheel;
+        lifetimeResources.track(cockpit);
     }
 
     function build() {
-        const oldGeometries = new Set(), oldMaterials = new Set();
-        for (const child of visual.children) child.traverse(part => {
-            if (part.geometry) oldGeometries.add(part.geometry);
-            for (const material of Array.isArray(part.material) ? part.material : [part.material]) {
-                if (material) oldMaterials.add(material);
-            }
-        });
-        for (const geometry of oldGeometries) geometry.dispose();
-        for (const material of oldMaterials) material.dispose();
+        assertAlive();
+        visualResources.dispose();
         while (visual.children.length) visual.remove(visual.children[0]);
+        visualResources = new ResourceScope();
         wheels.length = 0; frontWheels.length = 0; brakeLights.length = 0;
         bodyMaterial = paintMaterial(THREE, spec().color, quality);
         const roadCar = buildRoadCar(THREE, visual, type, bodyMaterial, brakeLights);
@@ -157,19 +186,22 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), rimMat); hub.rotation.z = Math.PI / 2; wheel.add(hub);
             wheels.push(wheel); if (z < 0) frontWheels.push(wheel);
         }
-        if (roadCar) return;
-        for (const x of [-0.72, 0.72]) {
-            const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.045), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xffd890, emissiveIntensity: 1.5 })); lamp.position.set(x, 0.84, -2.22); visual.add(lamp);
-            const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
-            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial); tail.position.set(x, 0.78, 2.2); visual.add(tail); brakeLights.push(tailMaterial);
+        if (!roadCar) {
+            for (const x of [-0.72, 0.72]) {
+                const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.045), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xffd890, emissiveIntensity: 1.5 })); lamp.position.set(x, 0.84, -2.22); visual.add(lamp);
+                const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial); tail.position.set(x, 0.78, 2.2); visual.add(tail); brakeLights.push(tailMaterial);
+            }
+            const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), new THREE.MeshStandardMaterial({ color: 0x171a1d, metalness: 0.5, roughness: 0.3 })); spoiler.position.set(0, 1.3, 1.98); spoiler.castShadow = true; visual.add(spoiler);
         }
-        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), new THREE.MeshStandardMaterial({ color: 0x171a1d, metalness: 0.5, roughness: 0.3 })); spoiler.position.set(0, 1.3, 1.98); spoiler.castShadow = true; visual.add(spoiler);
+        visualResources.track(visual);
     }
     buildCockpit();
     build();
     return {
         root, visual, cockpit, wheels, frontWheels, brakeLights,
         showDamage(strong, contact) {
+            assertAlive();
             const body = visual.children[0];
             if (!body || !strong || body.userData.dented) return;
             const geometry = body.geometry, points = geometry.attributes.position;
@@ -186,6 +218,7 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             body.userData.dented = true;
         },
         clearDamage() {
+            assertAlive();
             const body = visual.children[0];
             if (!body?.userData.dented) return;
             const points = body.geometry.attributes.position;
@@ -194,10 +227,11 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             body.geometry.computeVertexNormals();
             body.userData.dented = false;
         },
-        get spec() { return spec(); },
-        setType(next) { type = next; build(); },
-        setQuality(next) { quality = next; build(); },
+        get spec() { assertAlive(); return spec(); },
+        setType(next) { assertAlive(); if (type === next) return; type = next; build(); },
+        setQuality(next) { assertAlive(); if (quality === next) return; quality = next; build(); },
         updateVisual(dt, { steer = 0, speed = 0, braking = false, acceleration = 0, elapsed = 0 }) {
+            assertAlive();
             cockpit.userData.steeringWheel.rotation.z = THREE.MathUtils.damp(cockpit.userData.steeringWheel.rotation.z, -steer * 0.55, 8, dt);
             for (const wheel of wheels) wheel.rotation.x -= speed * dt / 0.43;
             for (const wheel of frontWheels) wheel.rotation.y = steer * 0.24;
@@ -205,22 +239,77 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             for (const material of brakeLights) material.emissiveIntensity = stopping ? 6 : 0.5;
             brakeGlow(THREE,root,1,stopping && visual.visible);
         },
+        dispose() {
+            if (destroyed) return;
+            destroyed = true;
+            root.parent?.remove(root);
+            visualResources.dispose();
+            lifetimeResources.dispose();
+            visual.clear();
+            cockpit.clear();
+            wheels.length = 0;
+            frontWheels.length = 0;
+            brakeLights.length = 0;
+            delete root.userData.resourceScope;
+            delete root.userData.stopGlows;
+            delete root.userData.roadBeams;
+            delete cockpit.userData.steeringWheel;
+            root.clear();
+            bodyMaterial = null;
+        },
     };
 }
 export function createRivalCar({ THREE, world, color, type = "gtr", quality = "high" }) {
     const group = new THREE.Group();
     group.userData.wheels = [];
     group.userData.brakes=[];
-    buildRoadCar(THREE, group, type, paintMaterial(THREE, color, quality), group.userData.brakes);
-    const rubber = new THREE.MeshStandardMaterial({color:0x151618, roughness:0.93});
-    for (const side of [-1,1]) for (const axle of [-1.46,1.46]) {
-        const geometry = new THREE.CylinderGeometry(.43,.43,.33,quality === "low" ? 14 : 24);
-        geometry.rotateZ(Math.PI/2);
-        const wheel = new THREE.Mesh(geometry,rubber);
-        wheel.position.set(side*(type === "corolla" ? .86 : .94),.44,axle);
-        alloyWheel(THREE,wheel,side,.28,.17);
-        group.add(wheel); group.userData.wheels.push(wheel);
+    group.userData.disposed = false;
+    const visual = new THREE.Group();
+    group.add(visual);
+    const lifetimeResources = new ResourceScope();
+    group.userData.resourceScope = lifetimeResources;
+    let visualResources = new ResourceScope();
+    let destroyed = false;
+    function assertAlive() {
+        if (destroyed) throw new Error("This vehicle has been disposed.");
     }
+    function build() {
+        assertAlive();
+        visualResources.dispose();
+        visual.clear();
+        visualResources = new ResourceScope();
+        group.userData.wheels.length = 0;
+        group.userData.brakes.length = 0;
+        buildRoadCar(THREE, visual, type, paintMaterial(THREE, color, quality), group.userData.brakes);
+        const rubber = new THREE.MeshStandardMaterial({color:0x151618, roughness:0.93});
+        for (const side of [-1,1]) for (const axle of [-1.46,1.46]) {
+            const geometry = new THREE.CylinderGeometry(.43,.43,.33,quality === "low" ? 14 : 24);
+            geometry.rotateZ(Math.PI/2);
+            const wheel = new THREE.Mesh(geometry,rubber);
+            wheel.position.set(side*(type === "corolla" ? .86 : .94),.44,axle);
+            alloyWheel(THREE,wheel,side,.28,.17);
+            visual.add(wheel); group.userData.wheels.push(wheel);
+        }
+        visualResources.track(visual);
+    }
+    build();
     world.add(group);
+    group.setType = (next) => { assertAlive(); if (type === next) return; type = next; build(); };
+    group.setQuality = (next) => { assertAlive(); if (quality === next) return; quality = next; build(); };
+    group.dispose = () => {
+        if (destroyed) return;
+        destroyed = true;
+        group.userData.disposed = true;
+        group.parent?.remove(group);
+        visualResources.dispose();
+        lifetimeResources.dispose();
+        visual.clear();
+        group.clear();
+        group.userData.wheels.length = 0;
+        group.userData.brakes.length = 0;
+        delete group.userData.resourceScope;
+        delete group.userData.stopGlows;
+        delete group.userData.roadBeams;
+    };
     return group;
 }

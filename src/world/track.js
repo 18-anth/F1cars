@@ -1,4 +1,5 @@
 import { asphaltHeight } from "../physics/contact.js";
+import { ResourceScope } from "../core/resourceScope.js";
 const geometryCache = new Map();
 
 export function getTrackGeometryCache() { return geometryCache; }
@@ -234,7 +235,17 @@ export function createTrack({ THREE, renderer, scene, definition }) {
     const rainCount = 1800, rainPositions = new Float32Array(rainCount * 3); for (let i = 0; i < rainCount; i++) { rainPositions[i * 3] = (Math.random() - 0.5) * 100; rainPositions[i * 3 + 1] = Math.random() * 45; rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 100; }
     const rainGeometry = new THREE.BufferGeometry(); rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3)); const rain = new THREE.Points(rainGeometry, new THREE.PointsMaterial({ color: 0xe3f4ff, size: 0.2, transparent: true, opacity: 0.72 })); rain.visible = false; rain.activeCount = rainCount; rain.userData.cameraIgnore = true; scene.add(rain);
 
-    function dispose() { scene.remove(world); scene.remove(rain); world.traverse((object) => { if (object.geometry) object.geometry.dispose(); if (object.material) { const materials = Array.isArray(object.material) ? object.material : [object.material]; materials.forEach((material) => { if (material.map) material.map.dispose(); if (material.roughnessMap) material.roughnessMap.dispose(); if (material.bumpMap && material.bumpMap !== material.map) material.bumpMap.dispose(); material.dispose(); }); } }); rain.geometry.dispose(); rain.material.dispose(); }
+    const resources = new ResourceScope();
+    resources.track(world).track(rain);
+    let disposed = false;
+    function dispose() {
+        if (disposed) return;
+        disposed = true;
+        scene.remove(world);
+        scene.remove(rain);
+        resources.dispose();
+        world.clear();
+    }
     function heightAt(x,z,t) {
         const surface = asphaltHeight(vertices,x,z,t);
         if (surface !== undefined) return surface;

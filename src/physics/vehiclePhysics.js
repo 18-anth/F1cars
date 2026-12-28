@@ -73,6 +73,7 @@ export class VehiclePhysics {
 
     collideWithRivals() {
         for (const rival of this.rivals) {
+            if (rival.mesh.userData.disposed) continue;
             const p=rival.mesh.position;
             const contact=carContact(this.position.x-p.x,this.position.z-p.z,this.yaw,rival.heading);
             if (!contact || Math.abs(this.position.y-p.y)>2) continue;

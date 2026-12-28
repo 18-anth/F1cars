@@ -47,6 +47,7 @@ export class QualityManager {
     setTrack({ world, rain, puddles }) { this.world = world; this.rain = rain; this.puddles = puddles; this.applyLevel(this.level); }
 
     applyLevel(level) {
+        const levelChanged = level !== this.level;
         this.level = level;
         const preset = this.preset;
         document.body.dataset.quality = level;
@@ -62,7 +63,7 @@ export class QualityManager {
         this.world.traverse((object) => {
             if (object.userData.decorative) object.visible = preset.decorative;
         });
-        this.onLevelChange?.(level, this.mode, preset);
+        this.onLevelChange?.(level, this.mode, preset, levelChanged);
     }
 
     setMode(mode, announce = true) {
