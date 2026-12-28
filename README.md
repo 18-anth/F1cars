@@ -33,7 +33,8 @@ También puedes servir el juego por HTTP local con cualquier servidor estático.
 Controles:
 
 - Flechas: conducir y frenar.
-- `P` o el botón **PAUSAR**: pausar/continuar la carrera.
+- `Espacio`, `P` o el botón **PAUSAR**: pausar/continuar la carrera.
+- `Mayús`: freno de mano.
 - `R`: recolocar el vehículo.
 - `C`: cambiar la cámara.
 - `N`: activar o pausar el ciclo día/noche.

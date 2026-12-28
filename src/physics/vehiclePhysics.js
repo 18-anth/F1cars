@@ -1,7 +1,7 @@
 import { groundVehicle, carContact } from "./contact.js";
 import * as THREE from "three";
 import { GRAVITY, WET_GRIP } from "./roadDynamics.js";
-import { crossedFinishLine, TOTAL_LAPS } from "../data/raceProgress.js";
+import { crossedFinishLine, START_LINE_T, TOTAL_LAPS } from "../data/raceProgress.js";
 
 const PHYSICS_TUNES = {
     "Kukis GT": { mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38 },
@@ -24,7 +24,7 @@ export class VehiclePhysics {
     setTrack(track) { this.track = track; this.reset(); }
     reset() {
         this.player.clearDamage();
-        const startT = 0.01;
+        const startT = START_LINE_T;
         const { p, tan } = this.track.trackFrame(startT);
         this.position.copy(p);
         this.velocityVector.set(0, 0, 0);

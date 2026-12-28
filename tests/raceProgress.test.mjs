@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { crossedFinishLine, getRaceGapText, getRaceStandings } from "../src/data/raceProgress.js";
+import { crossedFinishLine, getRaceGapText, getRaceStandings, getStartingGridSlot, START_LINE_T } from "../src/data/raceProgress.js";
+
+test("starting-grid slots stay beside the finish line in two rows and inside two lanes", () => {
+    const slots = Array.from({ length: 4 }, (_, index) => getStartingGridSlot(index, 1200));
+
+    assert.deepEqual(slots.map((slot) => slot.offset), [-3, 3, -3, 3]);
+    assert.equal(slots[0].t, slots[1].t);
+    assert.equal(slots[2].t, slots[3].t);
+    assert.ok(slots.every((slot) => slot.t > 0 && slot.t < START_LINE_T));
+    assert.ok(slots[0].t > slots[2].t);
+});
 
 test("only a forward crossing of the finish line advances a lap", () => {
     assert.equal(crossedFinishLine(0.95, 0.03, 20), true);

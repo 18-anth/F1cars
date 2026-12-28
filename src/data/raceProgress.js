@@ -1,4 +1,13 @@
 export const TOTAL_LAPS = 3;
+export const START_LINE_T = 0.01;
+
+export function getStartingGridSlot(index, trackLength) {
+    const row = Math.floor(index / 2) + 1;
+    return {
+        t: Math.max(0.001, START_LINE_T - row * 6 / trackLength),
+        offset: index % 2 === 0 ? -3 : 3,
+    };
+}
 
 export function crossedFinishLine(previousT, currentT, forwardSpeed) {
     return forwardSpeed > 5 && currentT < previousT - 0.55;

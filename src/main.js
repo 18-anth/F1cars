@@ -12,7 +12,7 @@ import { CrashSequence } from "./fx/crashSequence.js";
 import { Hud } from "./ui/hud.js";
 import { AudioManager } from "./audio/audioManager.js";
 import { ResourceScope } from "./core/resourceScope.js";
-import { getRaceGapText, getRaceStandings, TOTAL_LAPS } from "./data/raceProgress.js";
+import { getRaceGapText, getRaceStandings, getStartingGridSlot, START_LINE_T, TOTAL_LAPS } from "./data/raceProgress.js";
 
 const $ = (id) => document.getElementById(id);
 for (const circuit of TRACKS) {
@@ -39,7 +39,7 @@ applicationResources.track(skyDome);
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
 const player = createPlayerCar({ THREE, world: vehicleLayer, quality: initialQuality.level });
-const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => ({ mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: 0.18 + i * 0.17, topSpeed: 42 + i * 3, offset: i % 2 ? 3.2 : -3.2 }));
+const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => { const slot = getStartingGridSlot(i, track.length); return { mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: slot.t, topSpeed: 42 + i * 3, offset: slot.offset }; });
 installRoadLighting(THREE,player.root,1);
 for (const rival of rivals) installRoadLighting(THREE,rival.mesh,-1);
 const particles = new ParticlePool({ scene, quality: initialQuality.level }); const followCamera = new FollowCamera(camera); followCamera.setVehicleVisual(player.visual, player.cockpit); const hud = new Hud(); const crashSequence = new CrashSequence({ camera: followCamera, particles, hud });
@@ -169,10 +169,12 @@ function updateRivals(dt) {
 
 function resetRivals() {
     rivals.forEach((rival, index) => {
-        rival.t = 0.18 + index * 0.17;
+        const slot = getStartingGridSlot(index, track.length);
+        rival.t = slot.t;
         rival.lap = 1;
         rival.pace = undefined;
         rival.contactBrake = 0;
+        rival.offset = slot.offset;
     });
     updateRivals(0);
 }

@@ -19,6 +19,7 @@ export class InputManager {
                 if (event.code === "KeyR" || key === "r") this.onAction?.("reset");
                 if (event.code === "KeyC" || key === "c") this.onAction?.("camera");
                 if (event.code === "KeyN" || key === "n") this.onAction?.("cycle");
+                if (event.code === "Space") this.onAction?.("pause");
                 if (event.code === "KeyP" || key === "p") this.onAction?.("pause");
                 if (event.code === "Escape" || key === "escape") this.onAction?.("garage");
             }
@@ -44,7 +45,7 @@ export class InputManager {
             brake: !!(this.keys.ArrowDown || this.keys.KeyS),
             left: !!(this.keys.ArrowLeft || this.keys.KeyA),
             right: !!(this.keys.ArrowRight || this.keys.KeyD),
-            handbrake: !!this.keys.Space,
+            handbrake: !!(this.keys.ShiftLeft || this.keys.ShiftRight),
         };
     }
 
