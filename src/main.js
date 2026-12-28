@@ -222,7 +222,80 @@ hud.bindQuality((mode) => { quality.setMode(mode); hud.showToast(mode === "auto"
 hud.bind("cameraBtn", "click", () => handleAction("camera"));
 hud.bind("pauseRace", "click", toggleRacePause);
 hud.bind("resumeRace", "click", toggleRacePause);
-hud.bind("carSelect", "change", (event) => { player.setType(event.target.value); hud.setGarageInfo(CAR_SPECS[event.target.value].desc); }); const carKeys = Object.keys(CAR_SPECS); hud.bind("prevCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + carKeys.length - 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("nextCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); }); hud.bind("weather", "change", (event) => setWeather(event.target.value)); hud.bind("timeMode", "change", (event) => { dayCycle = false; setTime(event.target.value); }); hud.bind("soundBtn", "click", () => { soundOn = !soundOn; $("mixMute").textContent=soundOn?"Silenciar":"Activar sonido"; hud.setText("soundBtn", soundOn ? "🔊 Sonido: activado" : "🔇 Sonido: apagado"); audio.setEnabled(soundOn); }); hud.bind("start", "click", startRace); hud.bind("retry", "click", startRace); hud.bind("backToGarage", "click", openGarage);
+function updateColorReadout(inputId, outputId) {
+    hud.setText(outputId, $(inputId).value.toUpperCase());
+}
+function syncVehicleCustomizationControls() {
+    const customization = player.customization;
+    $("raceNumber").setCustomValidity("");
+    $("primaryColor").value = `#${new THREE.Color(customization.primaryColor).getHexString()}`;
+    $("secondaryColor").value = `#${new THREE.Color(customization.secondaryColor).getHexString()}`;
+    $("wheelColor").value = `#${new THREE.Color(customization.wheelColor).getHexString()}`;
+    $("paintFinish").value = customization.finish;
+    $("carbonFiber").checked = customization.carbonFiber;
+    const vinyl = customization.vinyl || {};
+    $("raceNumber").value = vinyl.number ?? "";
+    $("vinylLogo").value = vinyl.logo ?? "";
+    $("vinylPattern").value = vinyl.pattern ?? "none";
+    $("vinylStripes").checked = Boolean(vinyl.stripes);
+    updateColorReadout("primaryColor", "primaryColorValue");
+    updateColorReadout("secondaryColor", "secondaryColorValue");
+    updateColorReadout("wheelColor", "wheelColorValue");
+}
+function applyVinylControls() {
+    const number = $("raceNumber").value.trim();
+    const numberInput = $("raceNumber");
+    if (number && !/^[\w-]{1,4}$/.test(number)) {
+        numberInput.setCustomValidity("Usa de 1 a 4 letras, números o guiones.");
+        numberInput.reportValidity();
+        return;
+    }
+    numberInput.setCustomValidity("");
+    const logo = $("vinylLogo").value.trim();
+    const pattern = $("vinylPattern").value;
+    const stripes = $("vinylStripes").checked;
+    const vinyl = {
+        ...(player.customization.vinyl || {}),
+        number: number || undefined,
+        logo: logo || undefined,
+        pattern: pattern === "none" ? undefined : pattern,
+        stripes,
+    };
+    player.setCustomization({
+        vinyl: number || logo || pattern !== "none" || stripes ? vinyl : null,
+    });
+}
+syncVehicleCustomizationControls();
+hud.bind("primaryColor", "input", () => updateColorReadout("primaryColor", "primaryColorValue"));
+hud.bind("secondaryColor", "input", () => updateColorReadout("secondaryColor", "secondaryColorValue"));
+hud.bind("wheelColor", "input", () => updateColorReadout("wheelColor", "wheelColorValue"));
+hud.bind("primaryColor", "change", (event) => player.setCustomization({ primaryColor: event.target.value }));
+hud.bind("secondaryColor", "change", (event) => player.setCustomization({ secondaryColor: event.target.value }));
+hud.bind("wheelColor", "change", (event) => player.setCustomization({ wheelColor: event.target.value }));
+hud.bind("paintFinish", "change", (event) => player.setCustomization({ finish: event.target.value }));
+hud.bind("carbonFiber", "change", (event) => player.setCustomization({ carbonFiber: event.target.checked }));
+for (const id of ["raceNumber", "vinylLogo", "vinylPattern", "vinylStripes"]) {
+    hud.bind(id, "change", applyVinylControls);
+}
+hud.bind("resetCustomization", "click", () => {
+    player.resetCustomization();
+    syncVehicleCustomizationControls();
+    hud.showToast("Personalización restaurada.");
+});
+hud.bind("carSelect", "change", (event) => {
+    player.setType(event.target.value);
+    hud.setGarageInfo(CAR_SPECS[event.target.value].desc);
+    syncVehicleCustomizationControls();
+});
+const carKeys = Object.keys(CAR_SPECS);
+hud.bind("prevCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + carKeys.length - 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); });
+hud.bind("nextCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); });
+hud.bind("weather", "change", (event) => setWeather(event.target.value));
+hud.bind("timeMode", "change", (event) => { dayCycle = false; setTime(event.target.value); });
+hud.bind("soundBtn", "click", () => { soundOn = !soundOn; $("mixMute").textContent=soundOn?"Silenciar":"Activar sonido"; hud.setText("soundBtn", soundOn ? "🔊 Sonido: activado" : "🔇 Sonido: apagado"); audio.setEnabled(soundOn); });
+hud.bind("start", "click", startRace);
+hud.bind("retry", "click", startRace);
+hud.bind("backToGarage", "click", openGarage);
 
 document.addEventListener("pointerdown", (event) => { if (started || event.target.closest("#start")) return; initAudio().then(() => { if (!started) audio.startMenuMusic(); }); }, { once: true });
 

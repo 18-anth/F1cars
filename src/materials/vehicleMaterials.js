@@ -61,12 +61,14 @@ export function createVehicleMaterials(THREE, { type, color, quality, trackTextu
         trackTexture,
     );
 
-    const finishDefaults = {
-        metalness: profile.paint.metalness,
-        roughness: profile.paint.roughness,
-        clearcoat: profile.paint.clearcoat,
-        clearcoatRoughness: profile.paint.clearcoatRoughness,
-    };
+    const finishDefaults = quality === "low"
+        ? { metalness: 0.35, roughness: 0.4, clearcoat: 0, clearcoatRoughness: 0.3 }
+        : {
+            metalness: profile.paint.metalness,
+            roughness: profile.paint.roughness,
+            clearcoat: profile.paint.clearcoat,
+            clearcoatRoughness: profile.paint.clearcoatRoughness,
+        };
     const paint = high
         ? new THREE.MeshPhysicalMaterial({
             color,

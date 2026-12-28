@@ -72,6 +72,58 @@
                     <option value="medium">Media · equilibrada</option><option value="high">Alta · más detalle</option>
                 </select><p class="quality-note">AUTO ajusta adornos y partículas antes de afectar a los controles.</p></div>
             </div>
+            <section id="vehicleCustomization" aria-label="Personalización del vehículo">
+                <div class="customization-heading">
+                    <strong>PERSONALIZACIÓN</strong>
+                    <button class="secondary" id="resetCustomization" type="button">Restablecer</button>
+                </div>
+                <p class="customization-hint">Elige una combinación; se aplica al instante.</p>
+                <div class="customization-grid">
+                    <label class="color-option" for="primaryColor">
+                        Color principal
+                        <input id="primaryColor" type="color" value="#05a9e8">
+                        <output id="primaryColorValue">#05A9E8</output>
+                    </label>
+                    <label class="color-option" for="secondaryColor">
+                        Color secundario
+                        <input id="secondaryColor" type="color" value="#ffffff">
+                        <output id="secondaryColorValue">#FFFFFF</output>
+                    </label>
+                    <label class="color-option" for="wheelColor">
+                        Color de llantas
+                        <input id="wheelColor" type="color" value="#b9c6ca">
+                        <output id="wheelColorValue">#B9C6CA</output>
+                    </label>
+                    <label for="paintFinish">Acabado de pintura
+                        <select id="paintFinish">
+                            <option value="metallic">Metalizada</option>
+                            <option value="pearl">Perlada</option>
+                            <option value="matte">Mate</option>
+                        </select>
+                    </label>
+                    <label for="raceNumber">Número de competición
+                        <input id="raceNumber" class="custom-text" type="text" maxlength="4" pattern="[A-Za-z0-9-]{1,4}" placeholder="27" autocomplete="off">
+                    </label>
+                    <label for="vinylLogo">Logotipo (texto)
+                        <input id="vinylLogo" class="custom-text" type="text" maxlength="24" placeholder="KUKIS" autocomplete="off">
+                    </label>
+                    <label for="vinylPattern">Patrón de vinilo
+                        <select id="vinylPattern">
+                            <option value="none">Sin patrón</option>
+                            <option value="checkerboard">Cuadros</option>
+                            <option value="speed">Velocidad</option>
+                        </select>
+                    </label>
+                    <label class="toggle-option" for="carbonFiber">
+                        <input id="carbonFiber" type="checkbox" checked>
+                        Fibra de carbono
+                    </label>
+                    <label class="toggle-option" for="vinylStripes">
+                        <input id="vinylStripes" type="checkbox">
+                        Franjas deportivas
+                    </label>
+                </div>
+            </section>
             <div id="trackInfo">Urban Sprint · Circuito urbano rápido.</div>
             <button class="secondary" popovertarget="mixPanel">Mezclar audio</button>
             <div id="garageInfo">Deportivo equilibrado · aceleración y velocidad punta.</div>

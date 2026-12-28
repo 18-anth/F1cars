@@ -126,6 +126,11 @@ player.setCustomization({
 });
 ```
 
+En el garaje, los controles de **Personalización** aplican estos ajustes en
+tiempo real: colores principal, secundario y de llantas; acabado; fibra de
+carbono; número, texto de logotipo y patrón del vinilo. **Restablecer** devuelve
+el vehículo seleccionado a sus valores predeterminados.
+
 El cambio de color o acabado modifica materiales existentes; solo una
 personalización que afecte fibra o llantas crea una variante de material por
 vehículo. Los vinilos se rasterizan como `CanvasTexture` por vehículo y se

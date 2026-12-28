@@ -3,6 +3,12 @@ import { ResourceScope } from "../core/resourceScope.js";
 
 const finishes = new Set(["metallic", "pearl", "matte"]);
 const patterns = new Set(["stripes", "checkerboard", "speed"]);
+const customizationFields = new Set([
+    "primaryColor", "secondaryColor", "finish", "carbonFiber", "carbonColor", "wheelColor", "vinyl",
+]);
+const vinylFields = new Set([
+    "number", "logo", "pattern", "stripes", "primaryColor", "secondaryColor",
+]);
 
 function assertColor(value, name) {
     const validNumber = Number.isInteger(value) && value >= 0 && value <= 0xffffff;
@@ -15,6 +21,9 @@ function normalizeVinyl(vinyl, previous = null) {
     if (vinyl === null) return null;
     if (!vinyl || typeof vinyl !== "object" || Array.isArray(vinyl)) {
         throw new TypeError("vinyl must be an object or null.");
+    }
+    for (const key of Object.keys(vinyl)) {
+        if (!vinylFields.has(key)) throw new RangeError(`Unknown vinyl option: ${key}.`);
     }
     const design = { ...(previous || {}), ...vinyl };
     if (design.number !== undefined && !/^[\w-]{1,4}$/.test(String(design.number))) {
@@ -50,6 +59,9 @@ export function mergeVehicleCustomization(current, patch) {
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
         throw new TypeError("Vehicle customization must be an object.");
     }
+    for (const key of Object.keys(patch)) {
+        if (!customizationFields.has(key)) throw new RangeError(`Unknown vehicle customization: ${key}.`);
+    }
     const next = { ...current, ...patch };
     if (patch.primaryColor !== undefined) assertColor(patch.primaryColor, "primaryColor");
     if (patch.secondaryColor !== undefined) assertColor(patch.secondaryColor, "secondaryColor");
@@ -77,37 +89,51 @@ function drawStripes(context, size, color, secondaryColor) {
     context.fillRect(0, size * 0.55, size, size * 0.035);
 }
 
-function drawPattern(context, size, pattern, color, secondaryColor) {
-    if (pattern === "checkerboard") {
-        const cell = size / 24;
-        context.fillStyle = color;
-        for (let y = 0; y < 24; y++) {
-            for (let x = 0; x < 24; x++) {
-                if ((x + y) % 2 === 0) context.fillRect(x * cell, y * cell, cell, cell);
+function drawPattern(context, size, pattern, color, secondaryColor, layout) {
+    const bands = layout === "shell" ? [size * 0.009, size * 0.524] : [size * 0.105, size * 0.87];
+    if (pattern === "stripes") {
+        drawStripes(context, size, color, secondaryColor);
+    } else if (pattern === "checkerboard") {
+        const columns = 32;
+        const cellWidth = size / columns;
+        const bandHeight = size * 0.018;
+        for (const bandY of bands) {
+            for (let x = 0; x < columns; x++) {
+                if (x % 2 === 0) {
+                    context.fillStyle = color;
+                    context.fillRect(x * cellWidth, bandY, cellWidth, bandHeight);
+                } else {
+                    context.fillStyle = secondaryColor;
+                    context.fillRect(x * cellWidth, bandY, cellWidth, bandHeight);
+                }
             }
         }
     } else if (pattern === "speed") {
-        context.fillStyle = color;
-        for (let x = size * 0.12; x < size * 0.9; x += size * 0.12) {
-            context.beginPath();
-            context.moveTo(x, size * 0.38);
-            context.lineTo(x + size * 0.07, size * 0.5);
-            context.lineTo(x, size * 0.62);
-            context.lineTo(x + size * 0.025, size * 0.5);
-            context.closePath();
-            context.fill();
+        for (const [index, bandY] of bands.entries()) {
+            const direction = index === 0 ? 1 : -1;
+            context.fillStyle = color;
+            const span = size * (layout === "shell" ? 0.006 : 0.035);
+            for (const x of [size * 0.12, size * 0.58]) {
+                context.beginPath();
+                context.moveTo(x, bandY);
+                context.lineTo(x + size * 0.2, bandY - direction * span);
+                context.lineTo(x + size * 0.18, bandY + direction * span * 0.35);
+                context.lineTo(x - size * 0.02, bandY + direction * span * 1.5);
+                context.closePath();
+                context.fill();
+            }
         }
         context.fillStyle = secondaryColor;
-        context.fillRect(0, size * 0.49, size, size * 0.012);
+        for (const bandY of bands) context.fillRect(size * 0.12, bandY, size * 0.76, size * 0.006);
     }
 }
 
-export function createVinylTexture(THREE, design, quality, createCanvas = (size) => {
+export function createVinylTexture(THREE, design, quality, { createCanvas = (size) => {
     if (!globalThis.document?.createElement) throw new Error("Vinyl designs require a browser canvas.");
     const canvas = globalThis.document.createElement("canvas");
     canvas.width = canvas.height = size;
     return canvas;
-}) {
+}, layout = "shell" } = {}) {
     const level = VEHICLE_TEXTURE_SIZES[quality] ? quality : "medium";
     const size = level === "low" ? 256 : level === "medium" ? 512 : 1024;
     const canvas = createCanvas(size);
@@ -119,29 +145,46 @@ export function createVinylTexture(THREE, design, quality, createCanvas = (size)
     const primary = design.primaryColor || "#f4f6f8";
     const secondary = design.secondaryColor || "#e63935";
     if (design.pattern && design.pattern !== "none") {
-        drawPattern(context, size, design.pattern, primary, secondary);
+        drawPattern(context, size, design.pattern, primary, secondary, layout);
     }
     if (design.stripes) drawStripes(context, size, primary, secondary);
 
     if (design.number) {
-        context.font = `900 ${Math.round(size * 0.13)}px Arial, sans-serif`;
+        const fontScale = layout === "shell" ? 0.045 : 0.1;
+        context.font = `900 ${Math.round(size * fontScale)}px Arial, sans-serif`;
         context.textAlign = "center";
         context.textBaseline = "middle";
-        context.lineWidth = Math.max(2, size * 0.006);
+        context.lineWidth = Math.max(1, size * (layout === "shell" ? 0.002 : 0.006));
         context.strokeStyle = secondary;
         context.fillStyle = primary;
-        for (const y of [size * 0.19, size * 0.81]) {
-            context.strokeText(String(design.number), size * 0.5, y);
-            context.fillText(String(design.number), size * 0.5, y);
+        const numberRows = layout === "shell" ? [size * 0.009, size * 0.49] : [size * 0.2, size * 0.8];
+        for (const y of numberRows) {
+            if (layout === "shell") {
+                context.save();
+                context.translate(size * 0.5, y);
+                context.scale(2.5, 1);
+                context.strokeText(String(design.number), 0, 0);
+                context.fillText(String(design.number), 0, 0);
+                context.restore();
+            } else {
+                context.strokeText(String(design.number), size * 0.5, y, size * 0.4);
+                context.fillText(String(design.number), size * 0.5, y, size * 0.4);
+            }
+        }
+        if (layout === "shell") {
+            context.font = `900 ${Math.round(size * 0.12)}px Arial, sans-serif`;
+            context.lineWidth = Math.max(2, size * 0.006);
+            context.strokeText(String(design.number), size * 0.27, size * 0.26, size * 0.3);
+            context.fillText(String(design.number), size * 0.27, size * 0.26, size * 0.3);
         }
     }
     if (design.logo) {
-        context.font = `700 ${Math.round(size * 0.035)}px Arial, sans-serif`;
+        context.font = `700 ${Math.round(size * (layout === "shell" ? 0.02 : 0.035))}px Arial, sans-serif`;
         context.textAlign = "center";
         context.textBaseline = "middle";
         context.fillStyle = secondary;
-        context.fillText(design.logo, size * 0.5, size * 0.32);
-        context.fillText(design.logo, size * 0.5, size * 0.68);
+        const logoRows = layout === "shell" ? [size * 0.009, size * 0.49] : [size * 0.2, size * 0.58];
+        for (const y of logoRows) context.fillText(design.logo, size * (layout === "shell" ? 0.82 : 0.5), y);
     }
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -187,7 +230,12 @@ export function setPaintVinylOverlay(THREE, material, texture, uvScale = [0.25, 
                 .replace(fragmentPars, `${fragmentPars}\nuniform sampler2D vehicleVinylMap;\nuniform vec2 vehicleVinylUvScale;\nvarying vec2 vVehicleVinylUv;`)
                 .replace(fragmentMap, `${fragmentMap}
                 vec4 vehicleVinyl = texture2D(vehicleVinylMap, vVehicleVinylUv * vehicleVinylUvScale);
-                vehicleVinyl.rgb = sRGBTransferEOTF(vehicleVinyl.rgb);
+                vec3 vehicleVinylSrgb = vehicleVinyl.rgb;
+                vehicleVinyl.rgb = mix(
+                    vehicleVinylSrgb / 12.92,
+                    pow((vehicleVinylSrgb + 0.055) / 1.055, vec3(2.4)),
+                    step(vec3(0.04045), vehicleVinylSrgb)
+                );
                 diffuseColor.rgb = mix(diffuseColor.rgb, vehicleVinyl.rgb, vehicleVinyl.a);`);
             shader.uniforms.vehicleVinylMap = { value: material.userData.vehicleVinylTexture };
             shader.uniforms.vehicleVinylUvScale = { value: material.userData.vehicleVinylUvScale };
@@ -273,19 +321,26 @@ export function applyVehicleCustomization({
 
     if (!customization.carbonFiber || customization.carbonColor !== 0xffffff || variants.has(carbon)) {
         const carbonVariant = uniqueVariant(root, carbon, variants, resourceScope);
+        const carbonMap = customization.carbonFiber ? carbon.map : null;
+        const carbonNormalMap = customization.carbonFiber ? carbon.normalMap : null;
+        const carbonRoughnessMap = customization.carbonFiber ? carbon.roughnessMap : null;
+        const carbonMetalnessMap = customization.carbonFiber ? carbon.metalnessMap : null;
+        const mapsChanged = carbonVariant.map !== carbonMap
+            || carbonVariant.normalMap !== carbonNormalMap
+            || carbonVariant.roughnessMap !== carbonRoughnessMap
+            || carbonVariant.metalnessMap !== carbonMetalnessMap;
         carbonVariant.color.set(customization.carbonFiber ? customization.carbonColor : 0x181b1e);
-        carbonVariant.map = customization.carbonFiber ? carbon.map : null;
-        carbonVariant.normalMap = customization.carbonFiber ? carbon.normalMap : null;
-        carbonVariant.roughnessMap = customization.carbonFiber ? carbon.roughnessMap : null;
-        carbonVariant.metalnessMap = customization.carbonFiber ? carbon.metalnessMap : null;
+        carbonVariant.map = carbonMap;
+        carbonVariant.normalMap = carbonNormalMap;
+        carbonVariant.roughnessMap = carbonRoughnessMap;
+        carbonVariant.metalnessMap = carbonMetalnessMap;
         carbonVariant.roughness = customization.carbonFiber ? carbon.roughness : 0.58;
         carbonVariant.metalness = customization.carbonFiber ? carbon.metalness : 0.12;
-        carbonVariant.needsUpdate = true;
+        if (mapsChanged) carbonVariant.needsUpdate = true;
     }
     if (customization.wheelColor !== 0xb9c6ca || variants.has(alloy)) {
         const alloyVariant = uniqueVariant(root, alloy, variants, resourceScope);
         alloyVariant.color.set(customization.wheelColor);
-        alloyVariant.needsUpdate = true;
     }
 
     const design = customization.vinyl ? {
@@ -301,7 +356,7 @@ export function applyVehicleCustomization({
     if (design) {
         const vinylTexture = createVinylTexture(THREE, {
             ...design,
-        }, quality);
+        }, quality, { layout: uvScale[0] === 0.25 ? "shell" : "flat" });
         nextVinylScope.trackTexture(vinylTexture);
         setPaintVinylOverlay(THREE, paint, vinylTexture, uvScale);
     } else if (paint.userData.vehicleVinylOverlay) {

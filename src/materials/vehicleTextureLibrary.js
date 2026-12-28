@@ -43,7 +43,7 @@ function pixelData(size, kind, map) {
             let red = 128, green = 128, blue = 255;
 
             if (kind === "paint") {
-                const flake = hash(x, y) % 9 === 0;
+                const flake = hash(x, y) % 53 === 0;
                 if (map === "albedo") {
                     red = green = blue = flake ? 255 : 252 + grain;
                 } else if (map === "roughness") {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { createPlayerCar, createRivalCar, disposeSharedCarResources } from "../src/entities/car.js";
+import { CAR_SPECS, createPlayerCar, createRivalCar, disposeSharedCarResources } from "../src/entities/car.js";
 import { clearVehicleMaterialCache, createVehicleMaterials } from "../src/materials/vehicleMaterials.js";
 import { clearVehicleTextureCache, getVehicleTexture, VEHICLE_TEXTURE_SIZES } from "../src/materials/vehicleTextureLibrary.js";
 
@@ -67,6 +67,11 @@ function firstMeshAlbedo(root) {
     const mesh = root.children[0];
     const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     return material?.map;
+}
+
+function firstMeshMaterial(root) {
+    const material = root.children[0].material;
+    return Array.isArray(material) ? material[0] : material;
 }
 
 test("all vehicle UVs and PBR resources survive quality and model rebuilds", () => {
@@ -193,6 +198,10 @@ function fakeCanvasContext() {
         fill() {},
         strokeText() {},
         fillText() {},
+        save() {},
+        restore() {},
+        translate() {},
+        scale() {},
     };
 }
 
@@ -222,16 +231,26 @@ test("customization changes materials in place and isolates vinyl/resource lifet
             finish: "matte",
             carbonFiber: false,
             wheelColor: 0x112233,
-            vinyl: { number: "27", stripes: true, pattern: "speed", logo: "KUKIS" },
+            vinyl: {
+                number: "27",
+                stripes: true,
+                pattern: "speed",
+                logo: "KUKIS",
+                primaryColor: "#ffffff",
+                secondaryColor: "#00aa44",
+            },
         });
         assert.equal(player.visual.children[0].geometry, originalGeometry, "customization does not rebuild vehicle geometry");
-        const paint = player.visual.children[0].material;
+        const paint = firstMeshMaterial(player.visual);
         const firstVinyl = paint.userData.vehicleVinylTexture;
         firstVinyl.addEventListener("dispose", () => firstVinylDisposals++);
         assert.equal(paint.color.getHex(), 0x00aa44);
         assert.equal(paint.roughness, 0.76);
         assert.equal(paint.iridescence, 0);
         assert.equal(firstVinyl.image.width, 1024);
+        assert.throws(() => player.setCustomization({ finish: "chrome" }), RangeError);
+        assert.throws(() => player.setCustomization({ vinyl: { pattern: "camouflage" } }), RangeError);
+        assert.equal(player.customization.finish, "matte", "invalid patches do not partially apply");
 
         const second = rivals[0];
         second.setCustomization({ vinyl: { number: "88", pattern: "checkerboard" }, finish: "pearl" });
@@ -251,7 +270,7 @@ test("customization changes materials in place and isolates vinyl/resource lifet
         assert.equal(firstVinylDisposals, 1, "replaced vinyl is released after its shader stops using it");
         assert.equal(secondVinylDisposals, 0, "changing one vehicle does not release another vehicle's texture");
 
-        const previousQuality = player.visual.children[0].material.userData.quality;
+        const previousQuality = firstMeshMaterial(player.visual).userData.quality;
         assert.equal(previousQuality, "high");
         player.setCustomization({ finish: "pearl", carbonFiber: true, wheelColor: 0x8899aa });
         const alloyMaterials = new Set();
@@ -259,10 +278,20 @@ test("customization changes materials in place and isolates vinyl/resource lifet
             if (object.isMesh && object.material?.color?.getHex() === 0x8899aa) alloyMaterials.add(object.material);
         });
         assert.ok(alloyMaterials.size > 0, "rim material takes the requested color");
+        player.setCustomization({ vinyl: { number: "42" } });
+        const vinylBeforeRebuild = firstMeshMaterial(player.visual).userData.vehicleVinylTexture;
+        let rebuiltVinylDisposals = 0;
+        vinylBeforeRebuild.addEventListener("dispose", () => rebuiltVinylDisposals++);
         player.setType("gtr");
         player.setQuality("medium");
         assert.equal(player.customization.finish, "pearl", "finish survives type and quality rebuilds");
-        assert.equal(player.visual.children[0].material.userData.quality, "medium");
+        assert.equal(firstMeshMaterial(player.visual).userData.quality, "medium");
+        assert.equal(player.customization.vinyl.number, "42", "vinyl design survives model and quality changes");
+        assert.notEqual(firstMeshMaterial(player.visual).userData.vehicleVinylTexture, vinylBeforeRebuild);
+        assert.equal(rebuiltVinylDisposals, 1, "rebuilding releases the replaced vinyl texture");
+        player.resetCustomization();
+        assert.equal(player.customization.primaryColor, CAR_SPECS.gtr.color);
+        assert.equal(player.customization.vinyl, null);
 
         player.dispose();
         for (const rival of rivals) rival.dispose();

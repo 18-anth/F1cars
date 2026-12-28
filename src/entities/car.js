@@ -215,7 +215,6 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), bodyMaterial); hood.position.set(0, 1.2, -1.33); visual.add(hood);
         const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 })); bumper.position.set(0, 0.43, -2.26); visual.add(bumper);
         }
-        const tireMat = new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.93 }); const rimMat = new THREE.MeshStandardMaterial({ color: 0xadb9bf, metalness: 0.88, roughness: 0.2 });
         for (const x of [-1, 1]) for (const z of [-1.46, 1.46]) {
             const wheel = new THREE.Group(); wheel.position.set(x * 1.17, 0.46, z); visual.add(wheel);
             if (roadCar) wheel.position.x = x * (type === "corolla" ? .86 : .94);
