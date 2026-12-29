@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import { CAR_SPECS, createPlayerCar, createRivalCar, disposeSharedCarResources } from "../src/entities/car.js";
+import { ResourceScope } from "../src/core/resourceScope.js";
 import { clearVehicleMaterialCache, createVehicleMaterials } from "../src/materials/vehicleMaterials.js";
 import { clearVehicleTextureCache, getVehicleTexture, VEHICLE_TEXTURE_SIZES } from "../src/materials/vehicleTextureLibrary.js";
 
@@ -129,6 +130,88 @@ test("all vehicle UVs and PBR resources survive quality and model rebuilds", () 
         disposeSharedCarResources();
     }
     for (const count of disposedTextures.values()) assert.equal(count, 1, "each shared texture is disposed once");
+});
+
+test("Ferrari model instances isolate damage and retain shared geometry until its final owner", () => {
+    const scene = new THREE.Group();
+    const model = new THREE.Group();
+    model.name = "RootNode";
+    scene.add(model);
+    const geometries = new Map();
+    const addMesh = (name) => {
+        const geometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+        geometries.set(name, geometry);
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+        mesh.name = name;
+        model.add(mesh);
+        return mesh;
+    };
+    const sourceBody = addMesh("body");
+    addMesh("glass");
+    addMesh("trim");
+    addMesh("tire");
+    for (const name of ["rim_fl", "rim_fr", "rim_rl", "rim_rr"]) addMesh(name);
+    for (const name of ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]) {
+        const wheel = new THREE.Group();
+        wheel.name = name;
+        model.add(wheel);
+    }
+
+    const disposalCounts = new Map();
+    for (const geometry of geometries.values()) {
+        disposalCounts.set(geometry, 0);
+        geometry.addEventListener("dispose", () => {
+            disposalCounts.set(geometry, disposalCounts.get(geometry) + 1);
+        });
+    }
+
+    const assetResources = new ResourceScope().track(scene);
+    const world = new THREE.Group();
+    const player = createPlayerCar({ THREE, world, vehicleModel: model, quality: "high" });
+    const rival = createRivalCar({ THREE, world, type: "gtr", color: 0x557799, vehicleModel: model, quality: "high" });
+    let replacement;
+    let isolatedBodyDisposals = 0;
+
+    try {
+        const playerBody = player.visual.getObjectByName("body");
+        const rivalBody = rival.children[0].getObjectByName("body");
+        assert.notEqual(playerBody.geometry, sourceBody.geometry, "player damage uses an isolated body geometry");
+        assert.equal(rivalBody.geometry, sourceBody.geometry, "rivals share the source body geometry");
+
+        const sharedGeometry = geometries.get("tire");
+        const originalBodyPositions = playerBody.geometry.attributes.position.array.slice();
+        player.showDamage(true, new THREE.Vector3());
+        assert.equal(playerBody.userData.dented, true);
+        assert.notDeepEqual(playerBody.geometry.attributes.position.array, originalBodyPositions);
+        player.clearDamage();
+        assert.deepEqual(playerBody.geometry.attributes.position.array, originalBodyPositions);
+        assert.equal(disposalCounts.get(sharedGeometry), 0);
+
+        const damagedBodyGeometry = playerBody.geometry;
+        damagedBodyGeometry.addEventListener("dispose", () => isolatedBodyDisposals++);
+        player.setQuality("medium");
+        assert.equal(isolatedBodyDisposals, 1, "quality rebuild releases the replaced isolated geometry");
+        player.setQuality("low");
+        player.setQuality("high");
+
+        player.dispose();
+        assert.equal(disposalCounts.get(sharedGeometry), 0, "rival and asset still retain shared geometry");
+        rival.dispose();
+        assert.equal(disposalCounts.get(sharedGeometry), 0, "asset still retains shared geometry");
+
+        replacement = createPlayerCar({ THREE, world, vehicleModel: model, quality: "high" });
+        assetResources.dispose();
+        assert.equal(disposalCounts.get(sharedGeometry), 0, "replacement still retains shared geometry");
+        replacement.dispose();
+        replacement = null;
+        for (const count of disposalCounts.values()) assert.equal(count, 1, "each source geometry is released once");
+    } finally {
+        player.dispose();
+        rival.dispose();
+        replacement?.dispose();
+        assetResources.dispose();
+        disposeSharedCarResources();
+    }
 });
 
 test("vehicle profiles preserve distinct finish while sharing common texture sets", () => {
