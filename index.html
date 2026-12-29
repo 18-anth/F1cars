@@ -2,174 +2,647 @@
 <html lang="es">
 
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-    <title>F1 Racing 2.0</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <!-- ==========================================
+         1. CONFIGURACIÓN GENERAL
+    =========================================== -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <title>F1 Racing 2.0 | Juego de Carreras 3D en Mundo Abierto</title>
+
+    <meta name="description"
+        content="Disfruta F1 Racing 2.0, un videojuego gratuito de carreras 3D. Explora circuitos, personaliza vehículos deportivos, compite contra rivales con inteligencia artificial y experimenta conducción dinámica desde tu navegador.">
+
+    <meta name="author" content="F1 Racing 2.0">
+    <meta name="application-name" content="F1 Racing 2.0">
+    <meta name="publisher" content="F1 Racing 2.0">
+
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+
+    <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+
+    <meta name="bingbot" content="index, follow">
+
+    <meta name="language" content="Spanish">
+    <meta name="content-language" content="es">
+    <meta name="rating" content="general">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+
+    <!-- ==========================================
+         2. SEO Y PALABRAS CLAVE
+    =========================================== -->
+    <meta name="keywords"
+        content="F1 Racing 2.0, juego de carreras 3D, videojuego de coches, simulador de conducción, carreras de autos, juego de coches gratis, mundo abierto, carreras de navegador, conducción deportiva, coches deportivos, juego WebGL, videojuego de carreras online">
+
+    <meta name="category" content="Videojuegos">
+    <meta name="classification" content="Videojuego de carreras 3D">
+    <meta name="subject" content="Carreras, conducción deportiva y mundo abierto">
+
+    <!-- ==========================================
+         3. GEOLOCALIZACIÓN E IDIOMA
+    =========================================== -->
+    <meta name="geo.region" content="EC">
+    <meta name="geo.placename" content="Ecuador">
+
+    <!-- ==========================================
+         4. OPEN GRAPH
+         FACEBOOK / WHATSAPP / REDES SOCIALES
+    =========================================== -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_EC">
+    <meta property="og:site_name" content="F1 Racing 2.0">
+
+    <meta property="og:title" content="F1 Racing 2.0 | Juego de Carreras 3D">
+
+    <meta property="og:description"
+        content="Enciende el motor y comienza a competir. Explora circuitos 3D, personaliza tus vehículos y enfréntate a rivales inteligentes en F1 Racing 2.0.">
+
+    <!-- CONFIGURAR CON LA URL REAL DE PRODUCCIÓN -->
+    <!-- <meta property="og:url" content="https://TU-DOMINIO/"> -->
+
+    <!-- CONFIGURAR CON UNA IMAGEN REAL DE 1200x630 -->
+    <!-- <meta property="og:image" content="https://TU-DOMINIO/assets/og-racing.jpg"> -->
+
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="F1 Racing 2.0, videojuego de carreras y conducción 3D">
+
+    <!-- ==========================================
+         5. TWITTER / X CARDS
+    =========================================== -->
+    <meta name="twitter:card" content="summary_large_image">
+
+    <meta name="twitter:title" content="F1 Racing 2.0 | Carreras 3D en Mundo Abierto">
+
+    <meta name="twitter:description"
+        content="Conduce vehículos deportivos, explora circuitos y compite contra rivales controlados por inteligencia artificial.">
+
+    <!-- <meta name="twitter:image" content="https://TU-DOMINIO/assets/og-racing.jpg"> -->
+
+    <!-- ==========================================
+         6. IDENTIDAD VISUAL
+    =========================================== -->
+    <meta name="theme-color" content="#080d18">
+    <meta name="color-scheme" content="dark">
+    <meta name="msapplication-TileColor" content="#080d18">
+
+    <!-- ICONOS: ACTIVAR CUANDO EXISTAN LOS ARCHIVOS -->
+    <!-- <link rel="icon" href="./favicon.ico"> -->
+    <!-- <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png"> -->
+    <!-- <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png"> -->
+    <!-- <link rel="manifest" href="./site.webmanifest"> -->
+
+    <!-- ==========================================
+         7. URL CANÓNICA
+    =========================================== -->
+    <!-- ACTIVAR CON LA URL DEFINITIVA -->
+    <!-- <link rel="canonical" href="https://TU-DOMINIO/"> -->
+
+    <!-- ==========================================
+         8. DATOS ESTRUCTURADOS SCHEMA.ORG
+    =========================================== -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "F1 Racing 2.0",
+        "description": "Videojuego de carreras 3D en mundo abierto que ofrece conducción deportiva, vehículos personalizables, rivales controlados por inteligencia artificial, condiciones climáticas dinámicas, ciclo de día y noche, derrapes y exploración de circuitos.",
+        "genre": [
+            "Racing",
+            "Driving Simulation",
+            "Open World"
+        ],
+        "gamePlatform": [
+            "Web Browser",
+            "PC",
+            "Mobile Browser"
+        ],
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "es",
+        "playMode": "SinglePlayer",
+        "isAccessibleForFree": true,
+        "browserRequirements": "Requires JavaScript and WebGL support",
+        "author": {
+            "@type": "Organization",
+            "name": "F1 Racing 2.0"
+        },
+        "publisher": {
+            "@type": "Organization",
+            "name": "F1 Racing 2.0"
+        }
+    }
+    </script>
+
+    <!-- ==========================================
+         9. ESTILOS
+    =========================================== -->
+    <link rel="stylesheet" href="./styles.css">
+
 </head>
 
 <body>
-    <div id="assetLoading" role="status" aria-live="polite">Cargando el modelo de competición…</div>
+
+    <div id="assetLoading" role="status" aria-live="polite">
+        Cargando el modelo de competición…
+    </div>
+
     <div id="game"></div>
+
     <div id="hud">
-        <div id="brand" class="panel">⚡ F1 RACING 2.0 · OPEN WORLD</div>
+
+        <div id="brand" class="panel">
+            ⚡ F1 RACING 2.0 · OPEN WORLD
+        </div>
+
         <div id="stats">
-            <div class="panel stat"><small>Velocidad</small><strong><span id="speed">0</span><small style="display:inline"> km/h</small></strong></div>
-            <div class="panel stat"><small>Marcha</small><strong id="gear">1</strong></div>
-            <div class="panel stat"><small>Distancia</small><strong id="distance">0.0</strong><small style="display:inline"> km</small></div>
-            <div class="panel stat"><small>Tiempo</small><strong id="clock">12:00</strong></div>
-        </div>
-        <div id="perf" class="panel" aria-live="polite">
-            <span id="qualityLabel">AUTO</span> · <strong><span id="fps">--</span> FPS</strong>
-            · <span id="frameTime">-- ms</span> · <span id="inputLatency">-- ms</span>
-        </div>
-        <div id="centerMsg"></div>
-        <button id="cameraBtn" class="panel" type="button">CAM: PERSECUCIÓN</button>
-        <button id="raceAudio" class="panel" popovertarget="mixPanel">Audio</button>
-        <button id="pauseRace" class="panel" type="button" hidden>PAUSAR</button>
-        <div id="raceStatus" class="panel" hidden>
-            <div><small>POSICIÓN</small><strong id="racePosition">5.º / 5</strong></div>
-            <div><small>VUELTA</small><strong id="raceLap">1 / 3</strong><small id="raceLapsLeft">3 vueltas restantes</small></div>
-            <strong id="raceGap"></strong>
-        </div>
-        <div id="impactFlash" aria-hidden="true"></div>
-        <details id="help" class="panel"><summary>Controles</summary>
-            <p><kbd>↑</kbd> Acelerar · <kbd>↓</kbd> Frenar; mantén al parar para retroceder<br><kbd>←</kbd> <kbd>→</kbd> Girar · También puedes usar WASD</p>
-            <p>Mayús · Freno de mano<br>Espacio / P · Pausar o continuar<br>C · Cambiar cámara · R · Recolocar coche<br>N · Ciclo día/noche · Esc · Garaje</p>
-        </details>
-        <canvas id="minimap" width="300" height="220" role="img" aria-label="Mapa del circuito con tu posición y los rivales"></canvas>
-        <div id="touch">
-            <div><button class="ctrl" data-key="ArrowLeft" aria-label="Girar a la izquierda">←</button><button class="ctrl" data-key="ArrowRight" aria-label="Girar a la derecha">→</button></div>
-            <div><button class="ctrl pedal handbrake" data-key="ShiftLeft">Freno de mano</button><button class="ctrl pedal" data-key="ArrowDown" aria-label="Frenar y retroceder al detenerse">Freno / retro</button><button class="ctrl pedal gas" data-key="ArrowUp">Gas</button></div>
-        </div>
-    </div>
 
-    <div id="pauseOverlay" hidden>
-        <div class="card">
-            <h2>PAUSA</h2>
-            <p class="sub">La carrera está detenida.</p>
-            <button class="primary" id="resumeRace" type="button">CONTINUAR CARRERA</button>
-        </div>
-    </div>
-
-    <div id="menu">
-        <div class="card">
-            <h1>F1<br />RACING 2.0</h1>
-            <p class="sub">Elige un circuito, ajusta el coche y compite contra cuatro rivales. El clima y el desnivel cambian la frenada.</p>
-            <div class="grid">
-                <div><label for="trackSelect">PISTA</label><select id="trackSelect"></select></div>
-                <div><label>VEHÍCULO</label><select id="carSelect">
-                    <option value="sport">Kukis GT · Deportivo</option><option value="rally">Rally X · Todoterreno</option>
-                    <option value="classic">Retro 68 · Clásico</option>
-                    <option value="corolla">Toyota Corolla Hatchback</option>
-                    <option value="gtr">Nissan GT-R R35</option>
-                    <option value="supra">Toyota GR Supra A90</option>
-                </select></div>
-                <div><label>CLIMA</label><select id="weather"><option value="sun">Soleado</option><option value="rain">Lluvia</option></select></div>
-                <div><label>HORA</label><select id="timeMode"><option value="day">Día</option><option value="sunset" selected>Atardecer</option><option value="night">Noche</option></select></div>
-                <div><label>DIFICULTAD</label><select id="difficulty"><option value="easy">Paseo / fácil</option><option value="normal" selected>Normal</option><option value="hard">Rivales rápidos</option></select></div>
-                <div><label>CALIDAD GRÁFICA</label><select id="quality">
-                    <option value="auto" selected>Automática</option><option value="low">Baja · máxima fluidez</option>
-                    <option value="medium">Media · equilibrada</option><option value="high">Alta · más detalle</option>
-                </select><p class="quality-note">AUTO ajusta adornos y partículas antes de afectar a los controles.</p></div>
+            <div class="panel stat">
+                <small>Velocidad</small>
+                <strong>
+                    <span id="speed">0</span>
+                    <small style="display:inline"> km/h</small>
+                </strong>
             </div>
-            <p class="quality-note">Las seis configuraciones comparten la carrocería Ferrari 458; cambian sus prestaciones y colores.</p>
-            <section id="vehicleCustomization" aria-label="Personalización del vehículo">
-                <div class="customization-heading">
-                    <strong>PERSONALIZACIÓN</strong>
-                    <button class="secondary" id="resetCustomization" type="button">Restablecer</button>
+
+            <div class="panel stat">
+                <small>Marcha</small>
+                <strong id="gear">1</strong>
+            </div>
+
+            <div class="panel stat">
+                <small>Distancia</small>
+                <strong id="distance">0.0</strong>
+                <small style="display:inline"> km</small>
+            </div>
+
+            <div class="panel stat">
+                <small>Tiempo</small>
+                <strong id="clock">12:00</strong>
+            </div>
+
+        </div>
+
+        <div id="perf" class="panel" aria-live="polite">
+            <span id="qualityLabel">AUTO</span> ·
+            <strong><span id="fps">--</span> FPS</strong>
+            · <span id="frameTime">-- ms</span>
+            · <span id="inputLatency">-- ms</span>
+        </div>
+
+        <div id="centerMsg"></div>
+
+        <button id="cameraBtn" class="panel" type="button">
+            CAM: PERSECUCIÓN
+        </button>
+
+        <button id="raceAudio" class="panel" popovertarget="mixPanel">
+            Audio
+        </button>
+
+        <button id="pauseRace" class="panel" type="button" hidden>
+            PAUSAR
+        </button>
+
+        <div id="raceStatus" class="panel" hidden>
+
+            <div>
+                <small>POSICIÓN</small>
+                <strong id="racePosition">5.º / 5</strong>
+            </div>
+
+            <div>
+                <small>VUELTA</small>
+                <strong id="raceLap">1 / 3</strong>
+                <small id="raceLapsLeft">3 vueltas restantes</small>
+            </div>
+
+            <strong id="raceGap"></strong>
+
+        </div>
+
+        <div id="impactFlash" aria-hidden="true"></div>
+
+        <details id="help" class="panel">
+            <summary>Controles</summary>
+
+            <p>
+                <kbd>↑</kbd> Acelerar ·
+                <kbd>↓</kbd> Frenar; mantén al parar para retroceder
+                <br>
+                <kbd>←</kbd> <kbd>→</kbd> Girar · También puedes usar WASD
+            </p>
+
+            <p>
+                Mayús · Freno de mano
+                <br>
+                Espacio / P · Pausar o continuar
+                <br>
+                C · Cambiar cámara
+                · R · Recolocar coche
+                <br>
+                N · Ciclo día/noche
+                · Esc · Garaje
+            </p>
+        </details>
+
+        <canvas id="minimap" width="300" height="220" role="img"
+            aria-label="Mapa del circuito con tu posición y los rivales">
+        </canvas>
+
+        <div id="touch">
+
+            <div>
+                <button class="ctrl" data-key="ArrowLeft" aria-label="Girar a la izquierda">←</button>
+                <button class="ctrl" data-key="ArrowRight" aria-label="Girar a la derecha">→</button>
+            </div>
+
+            <div>
+                <button class="ctrl pedal handbrake" data-key="ShiftLeft">
+                    Freno de mano
+                </button>
+
+                <button class="ctrl pedal" data-key="ArrowDown" aria-label="Frenar y retroceder al detenerse">
+                    Freno / retro
+                </button>
+
+                <button class="ctrl pedal gas" data-key="ArrowUp">
+                    Gas
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ==========================================
+         10. PAUSA
+    =========================================== -->
+    <div id="pauseOverlay" hidden>
+
+        <div class="card">
+
+            <h2>PAUSA</h2>
+
+            <p class="sub">
+                La carrera está detenida.
+            </p>
+
+            <button class="primary" id="resumeRace" type="button">
+                CONTINUAR CARRERA
+            </button>
+
+        </div>
+
+    </div>
+
+    <!-- ==========================================
+         11. MENÚ PRINCIPAL
+    =========================================== -->
+    <div id="menu">
+
+        <div class="card">
+
+            <h1>F1<br>RACING 2.0</h1>
+
+            <p class="sub">
+                Elige un circuito, ajusta el coche y compite contra cuatro rivales.
+                El clima y el desnivel cambian la frenada.
+            </p>
+
+            <div class="grid">
+
+                <div>
+                    <label for="trackSelect">PISTA</label>
+                    <select id="trackSelect"></select>
                 </div>
-                <p class="customization-hint">Elige una combinación; se aplica al instante.</p>
+
+                <div>
+                    <label for="carSelect">VEHÍCULO</label>
+
+                    <select id="carSelect">
+                        <option value="sport"> GT · Deportivo</option>
+                        <option value="rally">Rally X · Todoterreno</option>
+                        <option value="classic">Retro 68 · Clásico</option>
+                        <option value="corolla">Toyota Corolla Hatchback</option>
+                        <option value="gtr">Nissan GT-R R35</option>
+                        <option value="supra">Toyota GR Supra A90</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="weather">CLIMA</label>
+                    <select id="weather">
+                        <option value="sun">Soleado</option>
+                        <option value="rain">Lluvia</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="timeMode">HORA</label>
+                    <select id="timeMode">
+                        <option value="day">Día</option>
+                        <option value="sunset" selected>Atardecer</option>
+                        <option value="night">Noche</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="difficulty">DIFICULTAD</label>
+                    <select id="difficulty">
+                        <option value="easy">Paseo / fácil</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="hard">Rivales rápidos</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="quality">CALIDAD GRÁFICA</label>
+
+                    <select id="quality">
+                        <option value="auto" selected>Automática</option>
+                        <option value="low">Baja · máxima fluidez</option>
+                        <option value="medium">Media · equilibrada</option>
+                        <option value="high">Alta · más detalle</option>
+                    </select>
+
+                    <p class="quality-note">
+                        AUTO ajusta adornos y partículas antes de afectar a los controles.
+                    </p>
+                </div>
+
+            </div>
+
+            <p class="quality-note">
+                Las seis configuraciones comparten la carrocería Ferrari 458;
+                cambian sus prestaciones y colores.
+            </p>
+
+            <!-- PERSONALIZACIÓN -->
+            <section id="vehicleCustomization" aria-label="Personalización del vehículo">
+
+                <div class="customization-heading">
+
+                    <strong>PERSONALIZACIÓN</strong>
+
+                    <button class="secondary" id="resetCustomization" type="button">
+                        Restablecer
+                    </button>
+
+                </div>
+
+                <p class="customization-hint">
+                    Elige una combinación; se aplica al instante.
+                </p>
+
                 <div class="customization-grid">
+
                     <label class="color-option" for="primaryColor">
                         Color principal
                         <input id="primaryColor" type="color" value="#05a9e8">
                         <output id="primaryColorValue">#05A9E8</output>
                     </label>
+
                     <label class="color-option" for="secondaryColor">
                         Color secundario
                         <input id="secondaryColor" type="color" value="#ffffff">
                         <output id="secondaryColorValue">#FFFFFF</output>
                     </label>
+
                     <label class="color-option" for="wheelColor">
                         Color de llantas
                         <input id="wheelColor" type="color" value="#b9c6ca">
                         <output id="wheelColorValue">#B9C6CA</output>
                     </label>
-                    <label for="paintFinish">Acabado de pintura
+
+                    <label for="paintFinish">
+                        Acabado de pintura
+
                         <select id="paintFinish">
                             <option value="metallic">Metalizada</option>
                             <option value="pearl">Perlada</option>
                             <option value="matte">Mate</option>
                         </select>
                     </label>
-                    <label for="raceNumber">Número de competición
-                        <input id="raceNumber" class="custom-text" type="text" maxlength="4" pattern="[A-Za-z0-9\-]{1,4}" placeholder="27" autocomplete="off">
+
+                    <label for="raceNumber">
+                        Número de competición
+
+                        <input id="raceNumber" class="custom-text" type="text" maxlength="4"
+                            pattern="[A-Za-z0-9\-]{1,4}" placeholder="27" autocomplete="off">
                     </label>
-                    <label for="vinylLogo">Logotipo (texto)
-                        <input id="vinylLogo" class="custom-text" type="text" maxlength="24" placeholder="KUKIS" autocomplete="off">
+
+                    <label for="vinylLogo">
+                        Logotipo (texto)
+
+                        <input id="vinylLogo" class="custom-text" type="text" maxlength="24" placeholder="RACING"
+                            autocomplete="off">
                     </label>
-                    <label for="vinylPattern">Patrón de vinilo
+
+                    <label for="vinylPattern">
+                        Patrón de vinilo
+
                         <select id="vinylPattern">
                             <option value="none">Sin patrón</option>
                             <option value="checkerboard">Cuadros</option>
                             <option value="speed">Velocidad</option>
                         </select>
                     </label>
+
                     <label class="toggle-option" for="carbonFiber">
                         <input id="carbonFiber" type="checkbox" checked>
                         Fibra de carbono
                     </label>
+
                     <label class="toggle-option" for="vinylStripes">
                         <input id="vinylStripes" type="checkbox">
                         Franjas deportivas
                     </label>
+
                 </div>
+
             </section>
-            <div id="trackInfo">Urban Sprint · Circuito urbano rápido.</div>
-            <button class="secondary" popovertarget="mixPanel">Mezclar audio</button>
-            <div id="garageInfo">Deportivo equilibrado · aceleración y velocidad punta.</div>
-            <div class="row"><button class="secondary" id="prevCar">◀ Vehículo</button><button class="secondary" id="nextCar">Vehículo ▶</button>
-                <button class="secondary" id="soundBtn">🔊 Sonido: activado</button></div>
-            <p class="sub">↑ Acelera · ↓ Frena · ← → Gira · Espacio pausa. En pantalla táctil, usa los pedales y las flechas.</p>
-            <button class="primary" id="start">ARRANCAR MOTOR</button>
-        </div>
-    </div>
 
-    <section id="mixPanel" class="panel audio-mix" popover aria-label="Mezcla de audio">
-        <h3>Mezcla de audio</h3>
-        <label>General <input type="range" data-mix="master" min="0" max="100" value="72"><output>72%</output></label>
-        <label>Música <input type="range" data-mix="music" min="0" max="100" value="32"><output>32%</output></label>
-                <label>Motor <input type="range" data-mix="engine" min="0" max="100" value="55"><output>55%</output></label>
-                <label>Ambiente <input type="range" data-mix="ambience" min="0" max="100" value="16"><output>16%</output></label>
-        <label>Efectos <input type="range" data-mix="sfx" min="0" max="100" value="82"><output>82%</output></label>
-        <button class="secondary" id="mixMute">Silenciar</button>
-        <button class="secondary" popovertarget="mixPanel" popovertargetaction="hide">Cerrar</button>
-    </section>
-    <div id="cockpitFrame" aria-hidden="true">
-        <canvas id="rearGlass" width="224" height="56"></canvas>
-        <div class="touring-dash">
-            <div class="touring-screen">
-                <div class="touring-cluster">
-                    <div class="drive-readout"><strong id="cockpitSpeed">0</strong> km/h <span>Marcha <b id="cockpitGear">1</b></span></div>
-                    <div class="rpm-line"><meter id="revBand" min="0" max="9000" value="900"></meter> <span id="cockpitRpm">900</span> rpm</div>
-                </div>
-                <div class="console-display">
-                    <div class="console-tile route-tile"><small>Circuito</small><strong id="dashTrack"></strong></div>
-                    <div class="console-tile audio-tile"><small>Radio</small><strong id="dashAudio"></strong></div>
-                </div>
+            <div id="trackInfo">
+                Urban Sprint · Circuito urbano rápido.
             </div>
-            <div class="touring-vents"></div>
+
+            <button class="secondary" popovertarget="mixPanel">
+                Mezclar audio
+            </button>
+
+            <div id="garageInfo">
+                Deportivo equilibrado · aceleración y velocidad punta.
+            </div>
+
+            <div class="row">
+
+                <button class="secondary" id="prevCar">
+                    ◀ Vehículo
+                </button>
+
+                <button class="secondary" id="nextCar">
+                    Vehículo ▶
+                </button>
+
+                <button class="secondary" id="soundBtn">
+                    🔊 Sonido: activado
+                </button>
+
+            </div>
+
+            <p class="sub">
+                ↑ Acelera · ↓ Frena · ← → Gira · Espacio pausa.
+                En pantalla táctil, usa los pedales y las flechas.
+            </p>
+
+            <button class="primary" id="start">
+                ARRANCAR MOTOR
+            </button>
+
         </div>
-        <object id="touringWheel" type="image/svg+xml" data="./assets/cockpit-wheel.svg" tabindex="-1" aria-hidden="true"></object>
+
     </div>
 
-    <div id="raceOver"><div class="card"><h2 id="raceResultTitle">CARRERA TERMINADA</h2>
-        <p id="raceResultMessage" class="sub"></p>
-        <button class="primary" id="retry">VOLVER A CORRER</button><div class="row"><button class="secondary" id="backToGarage">VOLVER AL GARAJE</button></div>
-    </div></div>
+    <!-- ==========================================
+         12. MEZCLADOR DE AUDIO
+    =========================================== -->
+    <section id="mixPanel" class="panel audio-mix" popover aria-label="Mezcla de audio">
+
+        <h3>Mezcla de audio</h3>
+
+        <label>
+            General
+            <input type="range" data-mix="master" min="0" max="100" value="72">
+            <output>72%</output>
+        </label>
+
+        <label>
+            Música
+            <input type="range" data-mix="music" min="0" max="100" value="32">
+            <output>32%</output>
+        </label>
+
+        <label>
+            Motor
+            <input type="range" data-mix="engine" min="0" max="100" value="55">
+            <output>55%</output>
+        </label>
+
+        <label>
+            Ambiente
+            <input type="range" data-mix="ambience" min="0" max="100" value="16">
+            <output>16%</output>
+        </label>
+
+        <label>
+            Efectos
+            <input type="range" data-mix="sfx" min="0" max="100" value="82">
+            <output>82%</output>
+        </label>
+
+        <button class="secondary" id="mixMute">
+            Silenciar
+        </button>
+
+        <button class="secondary" popovertarget="mixPanel" popovertargetaction="hide">
+            Cerrar
+        </button>
+
+    </section>
+
+    <!-- ==========================================
+         13. COCKPIT
+    =========================================== -->
+    <div id="cockpitFrame" aria-hidden="true">
+
+        <canvas id="rearGlass" width="224" height="56"></canvas>
+
+        <div class="touring-dash">
+
+            <div class="touring-screen">
+
+                <div class="touring-cluster">
+
+                    <div class="drive-readout">
+                        <strong id="cockpitSpeed">0</strong>
+                        km/h
+                        <span>
+                            Marcha
+                            <b id="cockpitGear">1</b>
+                        </span>
+                    </div>
+
+                    <div class="rpm-line">
+                        <meter id="revBand" min="0" max="9000" value="900"></meter>
+                        <span id="cockpitRpm">900</span> rpm
+                    </div>
+
+                </div>
+
+                <div class="console-display">
+
+                    <div class="console-tile route-tile">
+                        <small>Circuito</small>
+                        <strong id="dashTrack"></strong>
+                    </div>
+
+                    <div class="console-tile audio-tile">
+                        <small>Radio</small>
+                        <strong id="dashAudio"></strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="touring-vents"></div>
+
+        </div>
+
+        <object id="touringWheel" type="image/svg+xml" data="./assets/cockpit-wheel.svg" tabindex="-1"
+            aria-hidden="true">
+        </object>
+
+    </div>
+
+    <!-- ==========================================
+         14. FINAL DE CARRERA
+    =========================================== -->
+    <div id="raceOver">
+
+        <div class="card">
+
+            <h2 id="raceResultTitle">
+                CARRERA TERMINADA
+            </h2>
+
+            <p id="raceResultMessage" class="sub"></p>
+
+            <button class="primary" id="retry">
+                VOLVER A CORRER
+            </button>
+
+            <div class="row">
+
+                <button class="secondary" id="backToGarage">
+                    VOLVER AL GARAJE
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
     <div id="toast"></div>
+
+    <!-- ==========================================
+         15. MOTOR PRINCIPAL
+    =========================================== -->
     <script type="module" src="./src/main.js"></script>
+
 </body>
 
 </html>
