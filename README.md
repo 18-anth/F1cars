@@ -149,3 +149,37 @@ libera al sustituir el diseño o destruir el auto; las texturas PBR comunes
 siguen compartidas. Para añadir materiales, amplía `createVehicleMaterials`;
 para nuevos mapas, añade el generador/caché en `vehicleTextureLibrary.js` y
 regístralo mediante `trackTexture`.
+
+## Catalogo y construccion de vehiculos
+
+`src/data/vehicleCatalog.js` es la fuente central de los seis IDs, nombres,
+estadisticas, perfiles de fisica y materiales. Para registrar otro vehiculo,
+anade una definicion con `id`, `name`, `category`, `description`,
+`modelType` y `performance` (`max`, `acc`, `grip`); usa una categoria valida y
+un perfil de fisica existente o registra un perfil con sus valores medidos.
+Los IDs de material deben corresponder con `VEHICLE_MATERIAL_PROFILES`.
+`modelPath` es relativo a los recursos publicos y obligatorio para modelos
+`gltf`/`hybrid`. Los metadatos opcionales del modelo son `dimensions`,
+`wheelPositions` y `modelConfig` (`orientation`, `scale`, `visualDimensions`,
+`wheelMounts`, `materialRoles`, `supportsCustomization` y `sharedResources`).
+No se deben completar dimensiones o pivotes hasta medirlos en el asset; los
+pivotes nombrados del GLB actual siguen siendo la fuente de verdad.
+
+`validateVehicleDefinitions()` valida registros y se ejecuta sobre el catalogo
+al cargar el modulo. `createPlayerVehicle({ THREE, world, vehicleId })` y
+`createRivalVehicle({ THREE, world, vehicleId, color })`, de
+`src/entities/vehicleFactory.js`, adaptan el ID al constructor actual. El
+jugador mantiene su raiz fisica y sus grupos visual/cockpit; la fabrica no
+implementa ni duplica fisica. `createVehicle({ role: "preview", ... })` permite
+preparar un modelo de vista previa con el root visual de rival, sin construir
+el cockpit del jugador.
+
+Para seleccionar un coche, el garaje sigue llamando `player.setType(id)`;
+ahora el ID se valida y sus datos vienen del catalogo. Para rivales se entrega
+un `vehicleId` al factory; su seguimiento de spline y ritmo permanecen en
+`main.js`. Los assets GLB se cargan una vez y se comparten mediante
+`ResourceScope`; el factory acepta `vehicleModel` para usar una instancia
+cargada y no es responsable de descargar recursos. El cargador actual sigue
+validando el contrato especifico de `public/models/ferrari.glb`. Los futuros
+formatos GLTF y modelos hibridos requieren su adaptador de carga y aplicacion
+de transformaciones/roles semanticos antes de reemplazar ese modelo.

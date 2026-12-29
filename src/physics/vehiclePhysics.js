@@ -2,12 +2,8 @@ import { groundVehicle, carContact } from "./contact.js";
 import * as THREE from "three";
 import { GRAVITY, WET_GRIP } from "./roadDynamics.js";
 import { crossedFinishLine, getPlayerStartingT, TOTAL_LAPS } from "../data/raceProgress.js";
+import { getVehiclePhysicsProfile } from "../data/vehicleCatalog.js";
 
-const PHYSICS_TUNES = {
-    "Kukis GT": { mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38 },
-    "Rally X": { mass: 1320, wheelBase: 2.8, drag: 0.0028, rolling: 0.022, brake: 35 },
-    "Retro 68": { mass: 1080, wheelBase: 2.5, drag: 0.0032, rolling: 0.026, brake: 32 },
-};
 const REVERSE_ENGAGE_SPEED = 0.5;
 
 export function getDriveForces(controls, speed, acceleration, brakeForce) {
@@ -55,7 +51,7 @@ export class VehiclePhysics {
     stop() { this.started = false; this.paused = false; this.velocityVector.set(0, 0, 0); this.velocity = 0; }
     forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
     right() { return new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
-    tune() { return PHYSICS_TUNES[this.player.spec.name] || PHYSICS_TUNES["Kukis GT"]; }
+    tune() { return getVehiclePhysicsProfile(this.player.spec.physicsProfile); }
     syncSpeed() { this.velocity = this.velocityVector.dot(this.forward()); return this.velocity; }
 
     impact(position, normal, speed, kind = "wall") {

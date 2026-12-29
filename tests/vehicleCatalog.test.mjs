@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import {
+    CAR_SPECS,
+    getNextVehicleId,
+    getVehicleDefinition,
+    getVehicleDefinitions,
+    getVehiclePhysicsProfile,
+    validateVehicleDefinitions,
+} from "../src/data/vehicleCatalog.js";
+import { ResourceScope } from "../src/core/resourceScope.js";
+import { disposeSharedCarResources } from "../src/entities/car.js";
+import { createPlayerVehicle, createRivalVehicle, createVehicle } from "../src/entities/vehicleFactory.js";
+
+const expectedStats = {
+    corolla: [59, 22, 1.05],
+    gtr: [84, 35, 1.15],
+    supra: [78, 32, 1.02],
+    sport: [76, 31, 1],
+    rally: [65, 26, 1.28],
+    classic: [58, 22, 0.88],
+};
+
+test("catalog registers the six current IDs with unique IDs and unchanged stats", () => {
+    const definitions = getVehicleDefinitions();
+    assert.deepEqual(definitions.map(({ id }) => id), Object.keys(expectedStats));
+    assert.equal(new Set(definitions.map(({ id }) => id)).size, 6);
+    for (const [id, [max, acc, grip]] of Object.entries(expectedStats)) {
+        const definition = getVehicleDefinition(id);
+        assert.deepEqual([definition.performance.max, definition.performance.acc, definition.performance.grip], [max, acc, grip]);
+        assert.deepEqual([CAR_SPECS[id].max, CAR_SPECS[id].acc, CAR_SPECS[id].grip], [max, acc, grip]);
+        assert.equal(definition.modelPath, "models/ferrari.glb");
+    }
+    assert.equal(getVehicleDefinition("rally").physicsProfile, "rally");
+    assert.deepEqual(getVehiclePhysicsProfile("rally"), {
+        mass: 1320, wheelBase: 2.8, drag: 0.0028, rolling: 0.022, brake: 35,
+    });
+});
+
+test("definition validation rejects duplicate IDs, invalid values, and incompatible assets", () => {
+    const valid = {
+        id: "test-car",
+        name: "Test car",
+        category: "sports",
+        description: "Test definition",
+        modelType: "gltf",
+        modelPath: "models/test.glb",
+        performance: { max: 10, acc: 2, grip: 1 },
+        physicsProfile: "default",
+        dimensions: { length: 4, width: 2, height: 1.5 },
+        wheelPositions: [[-1, 0.4, -1], [1, 0.4, -1], [-1, 0.4, 1], [1, 0.4, 1]],
+        modelConfig: {
+            orientation: [0, Math.PI, 0],
+            scale: [1, 1, 1],
+            visualDimensions: { length: 4, width: 2, height: 1.5 },
+            wheelMounts: [[-1, 0.4, -1], [1, 0.4, -1], [-1, 0.4, 1], [1, 0.4, 1]],
+            materialRoles: { body: "paint", glass: "glass" },
+            supportsCustomization: true,
+            sharedResources: ["modelGeometry"],
+        },
+    };
+    assert.equal(validateVehicleDefinitions([valid]), true);
+    assert.throws(() => validateVehicleDefinitions([valid, { ...valid }]), /Duplicate vehicle ID/);
+    assert.throws(() => validateVehicleDefinitions([{ ...valid, category: "unknown" }]), /unsupported category/);
+    assert.throws(() => validateVehicleDefinitions([{ ...valid, modelPath: "../outside.glb" }]), /safe relative asset path/);
+    assert.throws(() => validateVehicleDefinitions([{
+        ...valid, wheelPositions: [[0, 0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]],
+    }]), /four distinct wheels/);
+    assert.throws(() => validateVehicleDefinitions([{
+        ...valid, performance: { max: Infinity, acc: 2, grip: 1 },
+    }]), /invalid performance value/);
+    assert.throws(() => validateVehicleDefinitions([{ ...valid, physicsProfile: "unknown" }]), /unknown physics profile/);
+});
+
+test("catalog lookup and garage selection preserve the existing cycle", () => {
+    assert.equal(getVehicleDefinition("sport").name, "Kukis GT");
+    assert.throws(() => getVehicleDefinition("not-a-car"), /Unknown vehicle ID/);
+    assert.equal(getNextVehicleId("sport", -1), "supra");
+    assert.equal(getNextVehicleId("sport", 1), "rally");
+    assert.equal(getNextVehicleId("classic", 1), "corolla");
+    assert.throws(() => getNextVehicleId("not-a-car"), /Unknown vehicle ID/);
+});
+
+test("factory constructs player, rivals, and a preview from catalog IDs", () => {
+    const world = new THREE.Group();
+    const player = createPlayerVehicle({ THREE, world, vehicleId: "sport", quality: "low" });
+    const rival = createRivalVehicle({ THREE, world, vehicleId: "supra", color: 0x123456, quality: "low" });
+    const preview = createVehicle({ THREE, world, role: "preview", vehicleId: "corolla", quality: "low" });
+    try {
+        assert.equal(player.vehicleId, "sport");
+        assert.equal(player.spec.name, "Kukis GT");
+        assert.equal(player.root.parent, world);
+        assert.equal(player.visual.parent, player.root);
+        assert.equal(player.cockpit.parent, player.root);
+
+        player.setType("rally");
+        assert.equal(player.vehicleId, "rally");
+        assert.equal(player.spec.grip, expectedStats.rally[2]);
+        assert.equal(rival.vehicleId, "supra");
+        assert.equal(rival.parent, world);
+        rival.setType("gtr");
+        assert.equal(rival.vehicleId, "gtr");
+        assert.equal(preview.vehicleId, "corolla");
+        assert.equal(preview.parent, world);
+        assert.throws(() => player.setType("unknown"), /Unknown vehicle ID/);
+    } finally {
+        player.dispose();
+        rival.dispose();
+        preview.dispose();
+        disposeSharedCarResources();
+    }
+});
+
+test("factory-created vehicles share loaded GLB resources until the final owner releases them", () => {
+    const scene = new THREE.Group();
+    const model = new THREE.Group();
+    model.name = "RootNode";
+    scene.add(model);
+    const sharedGeometry = new THREE.BoxGeometry(1, 1, 1);
+    let sharedGeometryDisposals = 0;
+    sharedGeometry.addEventListener("dispose", () => sharedGeometryDisposals++);
+    const meshNames = ["body", "glass", "trim", "tire", "rim_fl", "rim_fr", "rim_rl", "rim_rr"];
+    for (const name of meshNames) {
+        const mesh = new THREE.Mesh(sharedGeometry, new THREE.MeshStandardMaterial());
+        mesh.name = name;
+        model.add(mesh);
+    }
+    for (const name of ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]) {
+        const wheel = new THREE.Group();
+        wheel.name = name;
+        model.add(wheel);
+    }
+    const assetScope = new ResourceScope().track(scene);
+    const world = new THREE.Group();
+    const player = createPlayerVehicle({ THREE, world, vehicleId: "sport", vehicleModel: model, quality: "low" });
+    const rival = createRivalVehicle({ THREE, world, vehicleId: "gtr", color: 0x123456, vehicleModel: model, quality: "low" });
+
+    try {
+        player.dispose();
+        assert.equal(sharedGeometryDisposals, 0);
+        assetScope.dispose();
+        assert.equal(sharedGeometryDisposals, 0);
+        rival.dispose();
+        assert.equal(sharedGeometryDisposals, 1);
+    } finally {
+        player.dispose();
+        rival.dispose();
+        assetScope.dispose();
+        disposeSharedCarResources();
+    }
+});

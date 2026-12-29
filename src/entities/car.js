@@ -1,5 +1,6 @@
 import { buildRoadCar } from "./roadCars.js";
 import { ResourceScope } from "../core/resourceScope.js";
+import { CAR_SPECS, getVehicleDefinition, getVehicleSpec } from "../data/vehicleCatalog.js";
 import { clearVehicleMaterialCache, createVehicleMaterials } from "../materials/vehicleMaterials.js";
 import { clearVehicleTextureCache } from "../materials/vehicleTextureLibrary.js";
 import {
@@ -8,14 +9,7 @@ import {
     mergeVehicleCustomization,
 } from "../materials/vehicleCustomization.js";
 
-export const CAR_SPECS = {
-    corolla: {name:"Toyota Corolla Hatchback",color:0x219780,max:59,acc:22,grip:1.05,desc:"Ajuste compacto y estable · carrocería Ferrari 458."},
-    gtr: {name:"Nissan GT-R R35",color:0x637283,max:84,acc:35,grip:1.15,desc:"Ajuste GT-R · velocidad punta y agarre alto."},
-    supra: {name:"Toyota GR Supra A90",color:0xca2025,max:78,acc:32,grip:1.02,desc:"Ajuste Supra · respuesta rápida y curva equilibrada."},
-    sport: { name: "Kukis GT", color: 0x05a9e8, max: 76, acc: 31, grip: 1.0, desc: "Deportivo equilibrado · aceleración y velocidad punta." },
-    rally: { name: "Rally X", color: 0xff8b19, max: 65, acc: 26, grip: 1.28, desc: "Ajuste Rally X · mayor agarre fuera del asfalto." },
-    classic: { name: "Retro 68", color: 0xd83c35, max: 58, acc: 22, grip: 0.88, desc: "Ajuste Retro 68 · derrapes y conducción relajada." },
-};
+export { CAR_SPECS };
 
 function alloyWheel(THREE, parent, side, radius, depth, metal) {
     const face = new THREE.Group();
@@ -145,6 +139,7 @@ export function installRoadLighting(T, root, forwardSign) {
 export function createPlayerCar({
     THREE, world, type = "sport", quality = "high", customization: initialCustomization = {}, vehicleModel,
 }) {
+    getVehicleDefinition(type);
     const root = new THREE.Group(); world.add(root);
     const visual = new THREE.Group(); root.add(visual);
     const cockpit = new THREE.Group(); root.add(cockpit);
@@ -158,10 +153,10 @@ export function createPlayerCar({
     let materials;
     let materialVariants = new Map();
     let vinylUvScale = [1, 1];
-    let customization = mergeVehicleCustomization(createDefaultVehicleCustomization(CAR_SPECS[type].color), initialCustomization);
+    let customization = mergeVehicleCustomization(createDefaultVehicleCustomization(getVehicleSpec(type).color), initialCustomization);
     let hasCustomPrimaryColor = initialCustomization.primaryColor !== undefined;
     const wheels = [], frontWheels = [], brakeLights = [];
-    const spec = () => CAR_SPECS[type];
+    const spec = () => getVehicleSpec(type);
     function assertAlive() {
         if (destroyed) throw new Error("This vehicle has been disposed.");
     }
@@ -235,7 +230,7 @@ export function createPlayerCar({
         wheels.length = 0; frontWheels.length = 0; brakeLights.length = 0;
         bodyMesh = null;
         materials = createVehicleMaterials(THREE, {
-            type, color: spec().color, quality,
+            type: getVehicleDefinition(type).materialProfile || type, color: spec().color, quality,
             trackTexture: trackSharedTexture,
             trackMaterial: trackSharedResource,
         });
@@ -339,7 +334,7 @@ export function createPlayerCar({
         },
         resetCustomization() {
             assertAlive();
-            customization = createDefaultVehicleCustomization(CAR_SPECS[type].color);
+            customization = createDefaultVehicleCustomization(getVehicleSpec(type).color);
             hasCustomPrimaryColor = false;
             applyCustomization();
         },
@@ -377,11 +372,13 @@ export function createPlayerCar({
             body.userData.dented = false;
         },
         get spec() { assertAlive(); return spec(); },
+        get vehicleId() { assertAlive(); return type; },
         setType(next) {
             assertAlive();
             if (type === next) return;
+            getVehicleDefinition(next);
             type = next;
-            if (!hasCustomPrimaryColor) customization.primaryColor = CAR_SPECS[next].color;
+            if (!hasCustomPrimaryColor) customization.primaryColor = getVehicleSpec(next).color;
             build();
         },
         setQuality(next) { assertAlive(); if (quality === next) return; quality = next; build(); },
@@ -419,6 +416,7 @@ export function createPlayerCar({
 export function createRivalCar({
     THREE, world, color, type = "gtr", quality = "high", customization: initialCustomization = {}, vehicleModel,
 }) {
+    getVehicleDefinition(type);
     const group = new THREE.Group();
     group.userData.wheels = [];
     group.userData.brakes=[];
@@ -461,7 +459,7 @@ export function createRivalCar({
         group.userData.wheels.length = 0;
         group.userData.brakes.length = 0;
         materials = createVehicleMaterials(THREE, {
-            type, color, quality,
+            type: getVehicleDefinition(type).materialProfile || type, color, quality,
             trackTexture: trackSharedTexture,
             trackMaterial: trackSharedResource,
         });
@@ -504,8 +502,9 @@ export function createRivalCar({
         applyCustomization();
     };
     group.setModel = (template) => { assertAlive(); if (vehicleModel === template) return; vehicleModel = template; build(); };
-    group.setType = (next) => { assertAlive(); if (type === next) return; type = next; build(); };
+    group.setType = (next) => { assertAlive(); if (type === next) return; getVehicleDefinition(next); type = next; build(); };
     group.setQuality = (next) => { assertAlive(); if (quality === next) return; quality = next; build(); };
+    Object.defineProperty(group, "vehicleId", { get() { assertAlive(); return type; } });
     group.dispose = () => {
         if (destroyed) return;
         destroyed = true;

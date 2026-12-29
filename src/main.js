@@ -4,8 +4,10 @@ import { TRACKS, getTrackDefinition } from "./data/tracksCatalog.js";
 import { getInitialQuality, QualityManager } from "./config/quality.js";
 import { InputManager } from "./core/input.js";
 import { FollowCamera } from "./core/camera.js";
+import { getNextVehicleId, getVehicleDefinition } from "./data/vehicleCatalog.js";
 import { createTrack } from "./world/track.js";
-import { CAR_SPECS, installRoadLighting, brakeGlow, createPlayerCar, createRivalCar, disposeSharedCarResources } from "./entities/car.js";
+import { installRoadLighting, brakeGlow, disposeSharedCarResources } from "./entities/car.js";
+import { createPlayerVehicle, createRivalVehicle } from "./entities/vehicleFactory.js";
 import { loadFerrariVehicleAsset } from "./entities/ferrariVehicleAsset.js";
 import { VehiclePhysics } from "./physics/vehiclePhysics.js";
 import { ParticlePool } from "./fx/particles.js";
@@ -18,8 +20,9 @@ import { allRivalsFinished, getRaceGapText, getRaceStandings, getStartingGridSlo
 const $ = (id) => document.getElementById(id);
 const applicationResources = new ResourceScope();
 const assetBaseUrl = new URL(import.meta.env.BASE_URL, document.baseURI);
+const ferrariModelPath = getVehicleDefinition("sport").modelPath;
 const ferrariAssetPromise = loadFerrariVehicleAsset({
-    modelUrl: new URL("models/ferrari.glb", assetBaseUrl).href,
+    modelUrl: new URL(ferrariModelPath, assetBaseUrl).href,
     decoderPath: new URL("draco/", assetBaseUrl).href,
 });
 for (const circuit of TRACKS) {
@@ -44,8 +47,18 @@ const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.colorSpace = T
 applicationResources.track(skyDome);
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
-const player = createPlayerCar({ THREE, world: vehicleLayer, quality: initialQuality.level });
-const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => { const slot = getStartingGridSlot(i, track.length); return { mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset }; });
+const player = createPlayerVehicle({ THREE, world: vehicleLayer, vehicleId: "sport", quality: initialQuality.level });
+const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee];
+const rivalVehicleIds = ["supra", "gtr", "corolla", "supra"];
+const rivals = rivalColors.map((color, i) => {
+    const slot = getStartingGridSlot(i, track.length);
+    return {
+        mesh: createRivalVehicle({
+            THREE, world: vehicleLayer, color, vehicleId: rivalVehicleIds[i], quality: initialQuality.level,
+        }),
+        t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset,
+    };
+});
 ferrariAssetPromise.then((asset) => {
     if (appDisposed) {
         const lateResources = new ResourceScope();
@@ -306,12 +319,11 @@ hud.bind("resetCustomization", "click", () => {
 });
 hud.bind("carSelect", "change", (event) => {
     player.setType(event.target.value);
-    hud.setGarageInfo(CAR_SPECS[event.target.value].desc);
+    hud.setGarageInfo(getVehicleDefinition(event.target.value).description);
     syncVehicleCustomizationControls();
 });
-const carKeys = Object.keys(CAR_SPECS);
-hud.bind("prevCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + carKeys.length - 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); });
-hud.bind("nextCar", "click", () => { const index = (carKeys.indexOf($("carSelect").value) + 1) % carKeys.length; $("carSelect").value = carKeys[index]; $("carSelect").dispatchEvent(new Event("change")); });
+hud.bind("prevCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value, -1); $("carSelect").dispatchEvent(new Event("change")); });
+hud.bind("nextCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value); $("carSelect").dispatchEvent(new Event("change")); });
 hud.bind("weather", "change", (event) => setWeather(event.target.value));
 hud.bind("timeMode", "change", (event) => { dayCycle = false; setTime(event.target.value); });
 hud.bind("soundBtn", "click", () => { soundOn = !soundOn; $("mixMute").textContent=soundOn?"Silenciar":"Activar sonido"; hud.setText("soundBtn", soundOn ? "🔊 Sonido: activado" : "🔇 Sonido: apagado"); audio.setEnabled(soundOn); });
