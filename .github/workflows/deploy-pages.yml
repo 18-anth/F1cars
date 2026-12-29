@@ -1,4 +1,4 @@
-name: Deploy Los Kukis Racing to GitHub Pages
+name: Deploy Racing to GitHub Pages
 
 on:
   push:
