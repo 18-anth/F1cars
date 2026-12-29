@@ -1,0 +1,15 @@
+Ferrari 458 Italia model by vicent091036
+Distributed with the three.js examples at:
+https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb
+
+Original creator page:
+https://sketchfab.com/3d-models/ferrari-458-italia-57bf6cc56931426e87494f554df1dab6
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes in this project: the model's body, details, glass, and wheel materials
+are replaced for live paint customization; wheel pivots are animated.
+
+Ferrari is a trademark of its owner. This project is not affiliated with or
+endorsed by Ferrari or the model's creator.

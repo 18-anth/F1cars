@@ -317,6 +317,7 @@ export function applyVehicleCustomization({
 }) {
     const { paint, carbon, alloy } = materials;
     paint.color.set(customization.primaryColor);
+    materials.details.color.set(customization.secondaryColor);
     setFinish(paint, customization.finish);
 
     if (!customization.carbonFiber || customization.carbonColor !== 0xffffff || variants.has(carbon)) {

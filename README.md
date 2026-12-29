@@ -84,6 +84,15 @@ node --experimental-default-type=module --test tests
 
 ## Texturas PBR de vehículos
 
+Las seis configuraciones jugables usan ahora como carrocería el Ferrari 458
+Italia GLB del ejemplo de Three.js, conservando sus estadísticas, colores
+predeterminados y personalización. El modelo se carga localmente desde
+`public/models/ferrari.glb`; el decodificador Draco también está incluido en
+`public/draco/`, sin dependencias de CDN. La atribución CC BY 4.0 del modelo y
+la licencia del decodificador se distribuyen junto a esos archivos. No se copia
+el HDRI del ejemplo: se mantienen la iluminación y el entorno procedural del
+juego.
+
 La biblioteca de texturas procedurales y el ensamblado de materiales viven en
 `src/materials/vehicleTextureLibrary.js` y `src/materials/vehicleMaterials.js`.
 Generan mapas locales `DataTexture` (albedo, roughness, metalness y normal)

@@ -9,12 +9,12 @@ import {
 } from "../materials/vehicleCustomization.js";
 
 export const CAR_SPECS = {
-    corolla: {name:"Toyota Corolla Hatchback",color:0x219780,max:59,acc:22,grip:1.05,desc:"Compacto de cinco puertas, techo alto y alerón sobre el portón."},
-    gtr: {name:"Nissan GT-R R35",color:0x637283,max:84,acc:35,grip:1.15,desc:"Cupé ancho, cuatro pilotos circulares y alerón elevado."},
-    supra: {name:"Toyota GR Supra A90",color:0xca2025,max:78,acc:32,grip:1.02,desc:"Biplaza de capó largo, cabina retrasada y aletas traseras pronunciadas."},
+    corolla: {name:"Toyota Corolla Hatchback",color:0x219780,max:59,acc:22,grip:1.05,desc:"Ajuste compacto y estable · carrocería Ferrari 458."},
+    gtr: {name:"Nissan GT-R R35",color:0x637283,max:84,acc:35,grip:1.15,desc:"Ajuste GT-R · velocidad punta y agarre alto."},
+    supra: {name:"Toyota GR Supra A90",color:0xca2025,max:78,acc:32,grip:1.02,desc:"Ajuste Supra · respuesta rápida y curva equilibrada."},
     sport: { name: "Kukis GT", color: 0x05a9e8, max: 76, acc: 31, grip: 1.0, desc: "Deportivo equilibrado · aceleración y velocidad punta." },
-    rally: { name: "Rally X", color: 0xff8b19, max: 65, acc: 26, grip: 1.28, desc: "Todoterreno · mejor agarre fuera del asfalto." },
-    classic: { name: "Retro 68", color: 0xd83c35, max: 58, acc: 22, grip: 0.88, desc: "Clásico · derrapes divertidos y conducción relajada." },
+    rally: { name: "Rally X", color: 0xff8b19, max: 65, acc: 26, grip: 1.28, desc: "Ajuste Rally X · mayor agarre fuera del asfalto." },
+    classic: { name: "Retro 68", color: 0xd83c35, max: 58, acc: 22, grip: 0.88, desc: "Ajuste Retro 68 · derrapes y conducción relajada." },
 };
 
 function alloyWheel(THREE, parent, side, radius, depth, metal) {
@@ -29,6 +29,49 @@ function alloyWheel(THREE, parent, side, radius, depth, metal) {
         spoke.rotation.z = i * Math.PI / 3;
         face.add(spoke);
     }
+}
+
+function addFerrariModel(THREE, template, visual, materials, quality, brakeLights, isolateDamageMesh) {
+    const model = template.clone(true);
+    const body = model.getObjectByName("body");
+    const wheels = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
+        .map((name) => model.getObjectByName(name));
+    const brakeLight = new THREE.MeshStandardMaterial({
+        color: 0x8f1618,
+        emissive: 0x560808,
+        emissiveIntensity: 0.5,
+        roughness: 0.32,
+    });
+    const glass = new THREE.MeshPhysicalMaterial({
+        color: 0xb5d1dc,
+        metalness: 0.08,
+        roughness: quality === "low" ? 0.2 : 0.08,
+        clearcoat: quality === "low" ? 0.45 : 1,
+        clearcoatRoughness: 0.04,
+        transmission: quality === "low" ? 0 : 0.68,
+        thickness: 0.2,
+        ior: 1.45,
+    });
+
+    model.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        if (object.name === "body") object.material = materials.paint;
+        else if (object.name === "glass") object.material = glass;
+        else if (object.name === "trim") object.material = materials.details;
+        else if (object.name === "tire") object.material = materials.rubber;
+        else if (object.name.startsWith("rim_")) object.material = materials.alloy;
+        else if (object.name === "carbon_fibre_trim" || object.name === "carbon fibre") {
+            object.material = materials.carbon;
+        } else if (object.name === "lights_red") {
+            object.material = brakeLight;
+        }
+    });
+    if (isolateDamageMesh) body.geometry = body.geometry.clone();
+    visual.add(model);
+    brakeLights.push(brakeLight);
+    return { body, wheels, frontWheels: wheels.slice(0, 2) };
 }
 
 let shadowTexture;
@@ -99,7 +142,9 @@ export function installRoadLighting(T, root, forwardSign) {
     trackVehicleResource(root, shadow);
     return beams;
 }
-export function createPlayerCar({ THREE, world, type = "sport", quality = "high", customization: initialCustomization = {} }) {
+export function createPlayerCar({
+    THREE, world, type = "sport", quality = "high", customization: initialCustomization = {}, vehicleModel,
+}) {
     const root = new THREE.Group(); world.add(root);
     const visual = new THREE.Group(); root.add(visual);
     const cockpit = new THREE.Group(); root.add(cockpit);
@@ -109,6 +154,7 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
     let vinylResources = new ResourceScope();
     let destroyed = false;
     let bodyMaterial;
+    let bodyMesh;
     let materials;
     let materialVariants = new Map();
     let vinylUvScale = [1, 1];
@@ -187,49 +233,92 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         vinylResources = new ResourceScope();
         materialVariants = new Map();
         wheels.length = 0; frontWheels.length = 0; brakeLights.length = 0;
+        bodyMesh = null;
         materials = createVehicleMaterials(THREE, {
             type, color: spec().color, quality,
             trackTexture: trackSharedTexture,
             trackMaterial: trackSharedResource,
         });
         bodyMaterial = materials.paint;
-        const roadCar = buildRoadCar(THREE, visual, type, materials, brakeLights);
-        vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
-        if (!roadCar) {
-        const bodyShape = new THREE.Shape();
-        bodyShape.moveTo(-0.77, -2.28); bodyShape.lineTo(0.77, -2.28); bodyShape.lineTo(1.02, -1.82); bodyShape.lineTo(1.12, -1.05); bodyShape.lineTo(1.08, 1.45); bodyShape.lineTo(0.82, 2.18); bodyShape.lineTo(-0.82, 2.18); bodyShape.lineTo(-1.08, 1.45); bodyShape.lineTo(-1.12, -1.05); bodyShape.lineTo(-1.02, -1.82); bodyShape.closePath();
-        const bodyGeometry = new THREE.ExtrudeGeometry(bodyShape, { depth: 0.62, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 3, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 }); bodyGeometry.translate(0, 0, -0.31); bodyGeometry.rotateX(-Math.PI / 2);
-        const body = new THREE.Mesh(bodyGeometry, bodyMaterial); body.position.y = 0.55; body.castShadow = true; body.receiveShadow = true; visual.add(body);
-        const cabinShape = new THREE.Shape(); cabinShape.moveTo(-0.64, -0.67); cabinShape.lineTo(0.64, -0.67); cabinShape.lineTo(0.72, -0.32); cabinShape.lineTo(0.65, 0.68); cabinShape.lineTo(0.48, 1.05); cabinShape.lineTo(-0.48, 1.05); cabinShape.lineTo(-0.65, 0.68); cabinShape.lineTo(-0.72, -0.32); cabinShape.closePath();
-        const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, { depth: 0.72, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 }); cabinGeometry.translate(0, 0, -0.36); cabinGeometry.rotateX(-Math.PI / 2);
-        const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshPhysicalMaterial({
-            color: 0x1a3a4b,
-            metalness: 0.05,
-            roughness: quality === "low" ? 0.24 : 0.16,
-            clearcoat: 1,
-            clearcoatRoughness: 0.08,
-            transparent: true,
-            opacity: 0.66,
-            depthWrite: false,
-        })); cabin.position.y = 1.02; cabin.castShadow = true; visual.add(cabin);
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), bodyMaterial); hood.position.set(0, 1.2, -1.33); visual.add(hood);
-        const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 })); bumper.position.set(0, 0.43, -2.26); visual.add(bumper);
-        }
-        for (const x of [-1, 1]) for (const z of [-1.46, 1.46]) {
-            const wheel = new THREE.Group(); wheel.position.set(x * 1.17, 0.46, z); visual.add(wheel);
-            if (roadCar) wheel.position.x = x * (type === "corolla" ? .86 : .94);
-            alloyWheel(THREE, wheel, x, 0.29, 0.21, materials.alloy);
-            const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.34, quality === "low" ? 14 : 24), materials.rubber); tire.rotation.z = Math.PI / 2; tire.castShadow = true; wheel.add(tire);
-            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), materials.alloy); hub.rotation.z = Math.PI / 2; wheel.add(hub);
-            wheels.push(wheel); if (z < 0) frontWheels.push(wheel);
-        }
-        if (!roadCar) {
-            for (const x of [-0.72, 0.72]) {
-                const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.045), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xffd890, emissiveIntensity: 1.5 })); lamp.position.set(x, 0.84, -2.22); visual.add(lamp);
-                const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
-                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial); tail.position.set(x, 0.78, 2.2); visual.add(tail); brakeLights.push(tailMaterial);
+        visualResources.track(materials.details);
+        if (vehicleModel) {
+            const ferrari = addFerrariModel(THREE, vehicleModel, visual, materials, quality, brakeLights, true);
+            bodyMesh = ferrari.body;
+            wheels.push(...ferrari.wheels);
+            frontWheels.push(...ferrari.frontWheels);
+            vinylUvScale = [1, 1];
+        } else {
+            const roadCar = buildRoadCar(THREE, visual, type, materials, brakeLights);
+            vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
+            if (!roadCar) {
+                const bodyShape = new THREE.Shape();
+                bodyShape.moveTo(-0.77, -2.28); bodyShape.lineTo(0.77, -2.28); bodyShape.lineTo(1.02, -1.82); bodyShape.lineTo(1.12, -1.05); bodyShape.lineTo(1.08, 1.45); bodyShape.lineTo(0.82, 2.18); bodyShape.lineTo(-0.82, 2.18); bodyShape.lineTo(-1.08, 1.45); bodyShape.lineTo(-1.12, -1.05); bodyShape.lineTo(-1.02, -1.82); bodyShape.closePath();
+                const bodyGeometry = new THREE.ExtrudeGeometry(bodyShape, { depth: 0.62, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 3, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
+                bodyGeometry.translate(0, 0, -0.31);
+                bodyGeometry.rotateX(-Math.PI / 2);
+                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                body.position.y = 0.55;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                visual.add(body);
+                bodyMesh = body;
+                const cabinShape = new THREE.Shape();
+                cabinShape.moveTo(-0.64, -0.67); cabinShape.lineTo(0.64, -0.67); cabinShape.lineTo(0.72, -0.32); cabinShape.lineTo(0.65, 0.68); cabinShape.lineTo(0.48, 1.05); cabinShape.lineTo(-0.48, 1.05); cabinShape.lineTo(-0.65, 0.68); cabinShape.lineTo(-0.72, -0.32); cabinShape.closePath();
+                const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, { depth: 0.72, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+                cabinGeometry.translate(0, 0, -0.36);
+                cabinGeometry.rotateX(-Math.PI / 2);
+                const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshPhysicalMaterial({
+                    color: 0x1a3a4b,
+                    metalness: 0.05,
+                    roughness: quality === "low" ? 0.24 : 0.16,
+                    clearcoat: 1,
+                    clearcoatRoughness: 0.08,
+                    transparent: true,
+                    opacity: 0.66,
+                    depthWrite: false,
+                }));
+                cabin.position.y = 1.02;
+                cabin.castShadow = true;
+                visual.add(cabin);
+                const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), bodyMaterial);
+                hood.position.set(0, 1.2, -1.33);
+                visual.add(hood);
+                const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 }));
+                bumper.position.set(0, 0.43, -2.26);
+                visual.add(bumper);
             }
-            const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), materials.carbon); spoiler.position.set(0, 1.3, 1.98); spoiler.castShadow = true; visual.add(spoiler);
+            for (const x of [-1, 1]) for (const z of [-1.46, 1.46]) {
+                const wheel = new THREE.Group();
+                wheel.position.set(x * 1.17, 0.46, z);
+                visual.add(wheel);
+                if (roadCar) wheel.position.x = x * (type === "corolla" ? 0.86 : 0.94);
+                alloyWheel(THREE, wheel, x, 0.29, 0.21, materials.alloy);
+                const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.34, quality === "low" ? 14 : 24), materials.rubber);
+                tire.rotation.z = Math.PI / 2;
+                tire.castShadow = true;
+                wheel.add(tire);
+                const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), materials.alloy);
+                hub.rotation.z = Math.PI / 2;
+                wheel.add(hub);
+                wheels.push(wheel);
+                if (z < 0) frontWheels.push(wheel);
+            }
+            if (!roadCar) {
+                for (const x of [-0.72, 0.72]) {
+                    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.045), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xffd890, emissiveIntensity: 1.5 }));
+                    lamp.position.set(x, 0.84, -2.22);
+                    visual.add(lamp);
+                    const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
+                    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial);
+                    tail.position.set(x, 0.78, 2.2);
+                    visual.add(tail);
+                    brakeLights.push(tailMaterial);
+                }
+                const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), materials.carbon);
+                spoiler.position.set(0, 1.3, 1.98);
+                spoiler.castShadow = true;
+                visual.add(spoiler);
+            }
         }
         applyCustomization();
         visualResources.track(visual);
@@ -254,9 +343,15 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             hasCustomPrimaryColor = false;
             applyCustomization();
         },
+        setModel(template) {
+            assertAlive();
+            if (vehicleModel === template) return;
+            vehicleModel = template;
+            build();
+        },
         showDamage(strong, contact) {
             assertAlive();
-            const body = visual.children[0];
+            const body = bodyMesh;
             if (!body || !strong || body.userData.dented) return;
             const geometry = body.geometry, points = geometry.attributes.position;
             const local = body.worldToLocal(contact.clone());
@@ -273,7 +368,7 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
         },
         clearDamage() {
             assertAlive();
-            const body = visual.children[0];
+            const body = bodyMesh;
             if (!body?.userData.dented) return;
             const points = body.geometry.attributes.position;
             points.array.set(body.userData.original);
@@ -317,10 +412,13 @@ export function createPlayerCar({ THREE, world, type = "sport", quality = "high"
             delete cockpit.userData.steeringWheel;
             root.clear();
             bodyMaterial = null;
+            bodyMesh = null;
         },
     };
 }
-export function createRivalCar({ THREE, world, color, type = "gtr", quality = "high", customization: initialCustomization = {} }) {
+export function createRivalCar({
+    THREE, world, color, type = "gtr", quality = "high", customization: initialCustomization = {}, vehicleModel,
+}) {
     const group = new THREE.Group();
     group.userData.wheels = [];
     group.userData.brakes=[];
@@ -367,15 +465,22 @@ export function createRivalCar({ THREE, world, color, type = "gtr", quality = "h
             trackTexture: trackSharedTexture,
             trackMaterial: trackSharedResource,
         });
-        const roadCar = buildRoadCar(THREE, visual, type, materials, group.userData.brakes);
-        vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
-        for (const side of [-1,1]) for (const axle of [-1.46,1.46]) {
-            const geometry = new THREE.CylinderGeometry(.43,.43,.33,quality === "low" ? 14 : 24);
-            geometry.rotateZ(Math.PI/2);
-            const wheel = new THREE.Mesh(geometry,materials.rubber);
-            wheel.position.set(side*(type === "corolla" ? .86 : .94),.44,axle);
-            alloyWheel(THREE,wheel,side,.28,.17,materials.alloy);
-            visual.add(wheel); group.userData.wheels.push(wheel);
+        visualResources.track(materials.details);
+        if (vehicleModel) {
+            const ferrari = addFerrariModel(THREE, vehicleModel, visual, materials, quality, group.userData.brakes, false);
+            group.userData.wheels.push(...ferrari.wheels);
+            vinylUvScale = [1, 1];
+        } else {
+            const roadCar = buildRoadCar(THREE, visual, type, materials, group.userData.brakes);
+            vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
+            for (const side of [-1,1]) for (const axle of [-1.46,1.46]) {
+                const geometry = new THREE.CylinderGeometry(.43,.43,.33,quality === "low" ? 14 : 24);
+                geometry.rotateZ(Math.PI/2);
+                const wheel = new THREE.Mesh(geometry,materials.rubber);
+                wheel.position.set(side*(type === "corolla" ? .86 : .94),.44,axle);
+                alloyWheel(THREE,wheel,side,.28,.17,materials.alloy);
+                visual.add(wheel); group.userData.wheels.push(wheel);
+            }
         }
         applyCustomization();
         visualResources.track(visual);
@@ -398,6 +503,7 @@ export function createRivalCar({ THREE, world, color, type = "gtr", quality = "h
         customization = createDefaultVehicleCustomization(color);
         applyCustomization();
     };
+    group.setModel = (template) => { assertAlive(); if (vehicleModel === template) return; vehicleModel = template; build(); };
     group.setType = (next) => { assertAlive(); if (type === next) return; type = next; build(); };
     group.setQuality = (next) => { assertAlive(); if (quality === next) return; quality = next; build(); };
     group.dispose = () => {

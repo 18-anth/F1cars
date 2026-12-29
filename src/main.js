@@ -6,6 +6,7 @@ import { InputManager } from "./core/input.js";
 import { FollowCamera } from "./core/camera.js";
 import { createTrack } from "./world/track.js";
 import { CAR_SPECS, installRoadLighting, brakeGlow, createPlayerCar, createRivalCar, disposeSharedCarResources } from "./entities/car.js";
+import { loadFerrariVehicleAsset } from "./entities/ferrariVehicleAsset.js";
 import { VehiclePhysics } from "./physics/vehiclePhysics.js";
 import { ParticlePool } from "./fx/particles.js";
 import { CrashSequence } from "./fx/crashSequence.js";
@@ -15,6 +16,12 @@ import { ResourceScope } from "./core/resourceScope.js";
 import { allRivalsFinished, getRaceGapText, getRaceStandings, getStartingGridSlot, getPlayerStartingT, TOTAL_LAPS } from "./data/raceProgress.js";
 
 const $ = (id) => document.getElementById(id);
+const applicationResources = new ResourceScope();
+const assetBaseUrl = new URL(import.meta.env.BASE_URL, document.baseURI);
+const ferrariAssetPromise = loadFerrariVehicleAsset({
+    modelUrl: new URL("models/ferrari.glb", assetBaseUrl).href,
+    decoderPath: new URL("draco/", assetBaseUrl).href,
+});
 for (const circuit of TRACKS) {
     $("trackSelect").add(new Option(`${circuit.name} · ${circuit.label}`, circuit.id));
 }
@@ -22,7 +29,6 @@ const initialQuality = getInitialQuality();
 let savedTrack = "urban-sprint";
 try { savedTrack = localStorage.getItem("f1Track") || savedTrack; } catch { /* private browsing */ }
 const scene = new THREE.Scene();
-const applicationResources = new ResourceScope();
 scene.background = new THREE.Color(0xa8c7d5);
 scene.fog = new THREE.Fog(0xa8c7d5, 260, 1000);
 const camera = new THREE.PerspectiveCamera(67, innerWidth / innerHeight, 0.1, 1200);
@@ -40,6 +46,22 @@ applicationResources.track(skyDome);
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
 const player = createPlayerCar({ THREE, world: vehicleLayer, quality: initialQuality.level });
 const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee]; const rivals = rivalColors.map((color, i) => { const slot = getStartingGridSlot(i, track.length); return { mesh: createRivalCar({ THREE, world: vehicleLayer, color, type: ["supra","gtr","corolla"][i%3], quality: initialQuality.level }), t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset }; });
+ferrariAssetPromise.then((asset) => {
+    if (appDisposed) {
+        const lateResources = new ResourceScope();
+        lateResources.track(asset.scene);
+        lateResources.dispose();
+        return;
+    }
+    applicationResources.track(asset.scene);
+    player.setModel(asset.model);
+    for (const rival of rivals) rival.mesh.setModel(asset.model);
+    $("assetLoading").hidden = true;
+}).catch((error) => {
+    $("assetLoading").textContent = `No se pudo preparar el modelo local. ${error.message}`;
+    $("assetLoading").classList.add("error");
+    console.error("Failed to load the bundled Ferrari vehicle model.", error);
+});
 installRoadLighting(THREE,player.root,1);
 for (const rival of rivals) installRoadLighting(THREE,rival.mesh,-1);
 const particles = new ParticlePool({ scene, quality: initialQuality.level }); const followCamera = new FollowCamera(camera); followCamera.setVehicleVisual(player.visual, player.cockpit); const hud = new Hud(); const crashSequence = new CrashSequence({ camera: followCamera, particles, hud });

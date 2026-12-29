@@ -120,7 +120,12 @@ export function createVehicleMaterials(THREE, { type, color, quality, trackTextu
         }),
         trackMaterial,
     );
-    return { paint, carbon, rubber, alloy };
+    const details = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        metalness: 0.68,
+        roughness: 0.28,
+    });
+    return { paint, carbon, rubber, alloy, details };
 }
 
 export function clearVehicleMaterialCache() {

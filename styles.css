@@ -2,6 +2,9 @@
 * { box-sizing:border-box; }
 html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#07121e; color:#fff; font-family:Inter,system-ui,Segoe UI,Arial,sans-serif; }
 #game { position:fixed; inset:0; }
+#assetLoading { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:24px; background:#07121e; color:#d9edf5; font-size:14px; text-align:center; }
+#assetLoading[hidden] { display:none; }
+#assetLoading.error { color:#ffb7a8; }
 canvas { display:block; }
 #hud { position:fixed; inset:0; pointer-events:none; }
 .panel { background:var(--glass); border:1px solid var(--line); border-radius:13px; padding:9px 13px; backdrop-filter:blur(10px); box-shadow:0 8px 28px #0007,inset 0 1px 0 #ffffff18; }
