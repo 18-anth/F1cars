@@ -1,3 +1,5 @@
+import { VEHICLE_MATERIAL_PROFILES } from "../materials/vehicleMaterials.js";
+
 const VALID_CATEGORIES = new Set(["compact", "sports", "rally", "classic"]);
 const VALID_MODEL_TYPES = new Set(["procedural", "gltf", "hybrid"]);
 
@@ -176,8 +178,9 @@ export function validateVehicleDefinitions(items) {
             throw new RangeError(`Vehicle "${definition.id}" has an unknown physics profile.`);
         }
         if (definition.materialProfile !== undefined
-            && (typeof definition.materialProfile !== "string" || !definition.materialProfile)) {
-            throw new TypeError(`Vehicle "${definition.id}" materialProfile must be a non-empty string.`);
+            && (typeof definition.materialProfile !== "string"
+                || !Object.prototype.hasOwnProperty.call(VEHICLE_MATERIAL_PROFILES, definition.materialProfile))) {
+            throw new RangeError(`Vehicle "${definition.id}" has an unknown material profile.`);
         }
         if (definition.dimensions !== undefined) validateDimensions(definition.dimensions, `Vehicle "${definition.id}" dimensions`);
         if (definition.wheelPositions !== undefined) validateWheelPositions(definition.wheelPositions, `Vehicle "${definition.id}" wheelPositions`);

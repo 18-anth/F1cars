@@ -87,6 +87,7 @@ test("definition validation rejects duplicate IDs, invalid values, and incompati
         ...valid, performance: { max: Infinity, acc: 2, grip: 1 },
     }]), /invalid performance value/);
     assert.throws(() => validateVehicleDefinitions([{ ...valid, physicsProfile: "unknown" }]), /unknown physics profile/);
+    assert.throws(() => validateVehicleDefinitions([{ ...valid, materialProfile: "unknown" }]), /unknown material profile/);
 });
 
 test("catalog lookup and garage selection preserve the existing cycle", () => {
