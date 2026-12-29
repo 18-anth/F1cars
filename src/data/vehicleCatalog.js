@@ -155,6 +155,9 @@ export function validateVehicleDefinitions(items) {
         if (["gltf", "hybrid"].includes(definition.modelType) && !definition.modelPath) {
             throw new TypeError(`Vehicle "${definition.id}" requires modelPath for ${definition.modelType} models.`);
         }
+        if (["gltf", "hybrid"].includes(definition.modelType) && !/\.(?:glb|gltf)$/i.test(definition.modelPath)) {
+            throw new TypeError(`Vehicle "${definition.id}" modelPath must reference a .glb or .gltf asset.`);
+        }
         if (definition.color !== undefined
             && (!Number.isInteger(definition.color) || definition.color < 0 || definition.color > 0xffffff)) {
             throw new TypeError(`Vehicle "${definition.id}" color must be a 24-bit integer.`);

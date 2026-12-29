@@ -21,6 +21,14 @@ const expectedStats = {
     rally: [65, 26, 1.28],
     classic: [58, 22, 0.88],
 };
+const expectedColors = {
+    corolla: 0x219780,
+    gtr: 0x637283,
+    supra: 0xca2025,
+    sport: 0x05a9e8,
+    rally: 0xff8b19,
+    classic: 0xd83c35,
+};
 
 test("catalog registers the six current IDs with unique IDs and unchanged stats", () => {
     const definitions = getVehicleDefinitions();
@@ -30,11 +38,18 @@ test("catalog registers the six current IDs with unique IDs and unchanged stats"
         const definition = getVehicleDefinition(id);
         assert.deepEqual([definition.performance.max, definition.performance.acc, definition.performance.grip], [max, acc, grip]);
         assert.deepEqual([CAR_SPECS[id].max, CAR_SPECS[id].acc, CAR_SPECS[id].grip], [max, acc, grip]);
+        assert.equal(definition.color, expectedColors[id]);
+        assert.equal(definition.physicsProfile, id === "rally" ? "rally" : id === "classic" ? "classic" : "default");
         assert.equal(definition.modelPath, "models/ferrari.glb");
     }
-    assert.equal(getVehicleDefinition("rally").physicsProfile, "rally");
+    assert.deepEqual(getVehiclePhysicsProfile("default"), {
+        mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38,
+    });
     assert.deepEqual(getVehiclePhysicsProfile("rally"), {
         mass: 1320, wheelBase: 2.8, drag: 0.0028, rolling: 0.022, brake: 35,
+    });
+    assert.deepEqual(getVehiclePhysicsProfile("classic"), {
+        mass: 1080, wheelBase: 2.5, drag: 0.0032, rolling: 0.026, brake: 32,
     });
 });
 
@@ -64,6 +79,7 @@ test("definition validation rejects duplicate IDs, invalid values, and incompati
     assert.throws(() => validateVehicleDefinitions([valid, { ...valid }]), /Duplicate vehicle ID/);
     assert.throws(() => validateVehicleDefinitions([{ ...valid, category: "unknown" }]), /unsupported category/);
     assert.throws(() => validateVehicleDefinitions([{ ...valid, modelPath: "../outside.glb" }]), /safe relative asset path/);
+    assert.throws(() => validateVehicleDefinitions([{ ...valid, modelPath: "models/car.obj" }]), /must reference a .glb or .gltf/);
     assert.throws(() => validateVehicleDefinitions([{
         ...valid, wheelPositions: [[0, 0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]],
     }]), /four distinct wheels/);
