@@ -45,6 +45,14 @@ async function acquireVehicleAsset(definition) {
         throw error;
     }
 }
+async function acquireVehicleModelRequest(definition) {
+    const { handle, modelConfig } = await acquireVehicleAsset(definition);
+    return {
+        asset: handle.asset,
+        modelConfig,
+        release: () => handle.release(),
+    };
+}
 const vehiclePreloads = new Map();
 for (const definition of getVehicleDefinitions()) {
     const modelPath = definition.modelPath || fallbackVehicleModelPath;
@@ -73,11 +81,65 @@ const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.colorSpace = T
 applicationResources.track(skyDome);
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
+const garagePreviewScene = new THREE.Scene();
+garagePreviewScene.background = new THREE.Color(0x101923);
+garagePreviewScene.environment = scene.environment;
+garagePreviewScene.environmentIntensity = scene.environmentIntensity;
+garagePreviewScene.add(
+    new THREE.HemisphereLight(0xdff4ff, 0x25313b, 1.65),
+);
+const garagePreviewKey = new THREE.DirectionalLight(0xfff0d7, 3.2);
+garagePreviewKey.position.set(-4, 7, 5);
+garagePreviewScene.add(garagePreviewKey);
+const garagePreviewFill = new THREE.DirectionalLight(0x57cde8, 1.4);
+garagePreviewFill.position.set(5, 3, -4);
+garagePreviewScene.add(garagePreviewFill);
+const garagePreviewFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(7, 48),
+    new THREE.MeshStandardMaterial({ color: 0x18232c, roughness: 0.82, metalness: 0.08 }),
+);
+garagePreviewFloor.rotation.x = -Math.PI / 2;
+garagePreviewFloor.position.y = 0.015;
+garagePreviewFloor.receiveShadow = true;
+garagePreviewScene.add(garagePreviewFloor);
+applicationResources.track(garagePreviewFloor);
+const garagePreviewCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+garagePreviewCamera.position.set(4.5, 2.8, 6.4);
+garagePreviewCamera.lookAt(0, 0.82, 0);
+const garagePreviewVehicle = createRivalVehicle({
+    THREE, world: garagePreviewScene, color: getVehicleDefinition("sport").color,
+    vehicleId: "sport", quality: initialQuality.level,
+});
+garagePreviewVehicle.rotation.y = -0.22;
+let garagePreviewAssetHandle = null;
+let garagePreviewVisible = false;
+function resizeRenderer() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    if (garagePreviewVisible) {
+        const { width, height } = $("garagePreview").getBoundingClientRect();
+        if (width <= 0 || height <= 0) return;
+        garagePreviewCamera.aspect = width / height;
+        garagePreviewCamera.updateProjectionMatrix();
+        renderer.setSize(width, height, false);
+        return;
+    }
+    renderer.setSize(innerWidth, innerHeight, false);
+}
+function setGaragePreviewVisible(visible) {
+    garagePreviewVisible = visible;
+    const target = $(visible ? "garagePreview" : "game");
+    if (renderer.domElement.parentElement !== target) target.appendChild(renderer.domElement);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    resizeRenderer();
+}
 let appDisposed = false;
 const player = createPlayerVehicle({ THREE, world: vehicleLayer, vehicleId: "sport", quality: initialQuality.level });
+let requestedPlayerVehicleId = player.vehicleId;
 let playerAssetHandle = null;
 const playerModelRequests = createVehicleModelRequestController({
-    getVehicleId: () => player.vehicleId,
+    getVehicleId: () => requestedPlayerVehicleId,
     applyModel: (model, modelConfig, handle, vehicleId) => {
         const previousHandle = playerAssetHandle;
         player.setTypeAndModel(vehicleId, model, modelConfig);
@@ -86,13 +148,33 @@ const playerModelRequests = createVehicleModelRequestController({
     },
     isAlive: () => !appDisposed,
     onApplied: (vehicleId) => {
+        requestedPlayerVehicleId = vehicleId;
         $("carSelect").value = vehicleId;
         hud.setGarageInfo(getVehicleDefinition(vehicleId).description);
         syncVehicleCustomizationControls();
     },
     onError: (error, vehicleId) => {
+        requestedPlayerVehicleId = player.vehicleId;
+        $("carSelect").value = player.vehicleId;
+        hud.setGarageInfo(getVehicleDefinition(player.vehicleId).description);
+        updateGarageConfigurationReadouts();
         console.error(`Failed to apply the visual model for "${vehicleId}".`, error);
         hud.showToast(`No se pudo cargar el modelo de ${getVehicleDefinition(vehicleId).name}.`);
+    },
+});
+const garagePreviewModelRequests = createVehicleModelRequestController({
+    getVehicleId: () => requestedPlayerVehicleId,
+    applyModel: (model, modelConfig, handle, vehicleId) => {
+        const previousHandle = garagePreviewAssetHandle;
+        garagePreviewVehicle.setType(vehicleId);
+        garagePreviewVehicle.setModel(model, modelConfig);
+        garagePreviewVehicle.setCustomization(player.customization);
+        garagePreviewAssetHandle = handle;
+        previousHandle?.release();
+    },
+    isAlive: () => !appDisposed,
+    onError: (error, vehicleId) => {
+        console.error(`Failed to update the garage preview for "${vehicleId}".`, error);
     },
 });
 const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee];
@@ -124,6 +206,11 @@ Promise.allSettled(vehiclePreloadResults).then(async (results) => {
     const playerLoad = loadedById.get(player.vehicleId);
     playerAssetHandle = playerLoad.handle;
     player.setTypeAndModel(player.vehicleId, playerLoad.handle.asset.model, playerLoad.modelConfig);
+    const previewLoad = await acquireVehicleAsset(getVehicleDefinition(player.vehicleId));
+    garagePreviewAssetHandle = previewLoad.handle;
+    garagePreviewVehicle.setType(player.vehicleId);
+    garagePreviewVehicle.setModel(previewLoad.handle.asset.model, previewLoad.modelConfig);
+    garagePreviewVehicle.setCustomization(player.customization);
     const activeHandles = new Set([playerLoad.handle]);
     for (const rival of rivals) {
         const loaded = loadedById.get(rival.mesh.vehicleId);
@@ -201,6 +288,7 @@ function getRaceHud() {
 function openGarage() {
     started = false; paused = false; physics.stop(); input.clear();
     audio.pauseEngine(); audio.startMenuMusic();
+    setGaragePreviewVisible(true);
     hud.setPaused(false); hud.showRaceControls(false); hud.showRaceOver(false); hud.showMenu(true);
 }
 function finishRace(snapshot, playerFinished = true) {
@@ -209,6 +297,7 @@ function finishRace(snapshot, playerFinished = true) {
     const lapsCompleted = Math.max(0, Math.min(TOTAL_LAPS, (snapshot.lap ?? physics.lap) - 1));
     const podium = position <= 3;
     started = false; paused = false; physics.stop(); input.clear();
+    setGaragePreviewVisible(false);
     audio.pauseEngine(); audio.pauseMusic();
     hud.setPaused(false); hud.showRaceControls(false); hud.showMenu(false);
     hud.setRaceResult(
@@ -247,6 +336,7 @@ function toggleRacePause() {
 }
 async function startRace() {
     await initAudio();
+    setGaragePreviewVisible(false);
     audio.startRaceMusic(); resetRivals(); physics.start();
     started = true; paused = false;
     hud.setPaused(false); hud.showRaceControls(true); hud.showRaceOver(false); hud.showMenu(false);
@@ -334,7 +424,7 @@ function switchTrack(trackId) {
 physics = new VehiclePhysics({ track, player, rivals, input, camera: followCamera, particles, difficulty: () => $("difficulty").value, onImpact: (strength, normal) => followCamera.triggerShake(strength, normal), onCrash: (event) => crashSequence.trigger(event), onAudio: (event) => audio.event(event.type, event), onToast: (text) => hud.showToast(text), onFinish: finishRace }); physics.reset();
 currentSnapshot = physics.snapshot();
 resetRivals();
-const quality = new QualityManager({ renderer, sun, world: track.world, rain: track.rain, puddles: track.puddles, getWeather: () => weather, onLevelChange: (level, mode, preset, levelChanged) => { if (levelChanged) { player.setQuality(level); for (const rival of rivals) { if (!rival.mesh.userData.disposed) rival.mesh.setQuality(level); } particles.setQuality(level); } hud.setText("qualityLabel", mode === "auto" ? `AUTO · ${preset.label}` : preset.label); } });
+const quality = new QualityManager({ renderer, sun, world: track.world, rain: track.rain, puddles: track.puddles, getWeather: () => weather, onLevelChange: (level, mode, preset, levelChanged) => { if (levelChanged) { player.setQuality(level); garagePreviewVehicle.setQuality(level); for (const rival of rivals) { if (!rival.mesh.userData.disposed) rival.mesh.setQuality(level); } particles.setQuality(level); } hud.setText("qualityLabel", mode === "auto" ? `AUTO · ${preset.label}` : preset.label); } });
 hud.setValue("quality", quality.mode); hud.setValue("trackSelect", track.id); hud.setTrackInfo(track.definition.name, track.definition.description); followCamera.setCollisionRoot(track.world); quality.applyLevel(quality.level);
 
 hud.bindQuality((mode) => { quality.setMode(mode); hud.showToast(mode === "auto" ? "Calidad automática: se adapta al rendimiento." : `Calidad gráfica: ${quality.preset.label}.`); }); hud.bindTrack(switchTrack);
@@ -362,6 +452,10 @@ function syncVehicleCustomizationControls() {
     updateColorReadout("secondaryColor", "secondaryColorValue");
     updateColorReadout("wheelColor", "wheelColorValue");
     updateGarageConfigurationReadouts();
+}
+function setPlayerAndPreviewCustomization(patch) {
+    player.setCustomization(patch);
+    garagePreviewVehicle.setCustomization(player.customization);
 }
 function updateGarageConfigurationReadouts() {
     const vehicle = $("carSelect");
@@ -419,7 +513,7 @@ function applyVinylControls() {
         pattern: pattern === "none" ? undefined : pattern,
         stripes,
     };
-    player.setCustomization({
+    setPlayerAndPreviewCustomization({
         vinyl: number || logo || pattern !== "none" || stripes ? vinyl : null,
     });
 }
@@ -427,23 +521,26 @@ syncVehicleCustomizationControls();
 hud.bind("primaryColor", "input", () => updateColorReadout("primaryColor", "primaryColorValue"));
 hud.bind("secondaryColor", "input", () => updateColorReadout("secondaryColor", "secondaryColorValue"));
 hud.bind("wheelColor", "input", () => updateColorReadout("wheelColor", "wheelColorValue"));
-hud.bind("primaryColor", "change", (event) => player.setCustomization({ primaryColor: event.target.value }));
-hud.bind("secondaryColor", "change", (event) => player.setCustomization({ secondaryColor: event.target.value }));
-hud.bind("wheelColor", "change", (event) => player.setCustomization({ wheelColor: event.target.value }));
-hud.bind("paintFinish", "change", (event) => player.setCustomization({ finish: event.target.value }));
-hud.bind("carbonFiber", "change", (event) => player.setCustomization({ carbonFiber: event.target.checked }));
+hud.bind("primaryColor", "change", (event) => setPlayerAndPreviewCustomization({ primaryColor: event.target.value }));
+hud.bind("secondaryColor", "change", (event) => setPlayerAndPreviewCustomization({ secondaryColor: event.target.value }));
+hud.bind("wheelColor", "change", (event) => setPlayerAndPreviewCustomization({ wheelColor: event.target.value }));
+hud.bind("paintFinish", "change", (event) => setPlayerAndPreviewCustomization({ finish: event.target.value }));
+hud.bind("carbonFiber", "change", (event) => setPlayerAndPreviewCustomization({ carbonFiber: event.target.checked }));
 for (const id of ["raceNumber", "vinylLogo", "vinylPattern", "vinylStripes"]) {
     hud.bind(id, "change", applyVinylControls);
 }
 hud.bind("resetCustomization", "click", () => {
     player.resetCustomization();
+    garagePreviewVehicle.setCustomization(player.customization);
     syncVehicleCustomizationControls();
     hud.showToast("Personalización restaurada.");
 });
 hud.bind("carSelect", "change", (event) => {
     const vehicleId = event.target.value;
-    if (vehicleId === player.vehicleId) return;
-    playerModelRequests.request(vehicleId, acquireVehicleAsset(getVehicleDefinition(vehicleId)));
+    if (vehicleId === requestedPlayerVehicleId) return;
+    requestedPlayerVehicleId = vehicleId;
+    playerModelRequests.request(vehicleId, acquireVehicleModelRequest(getVehicleDefinition(vehicleId)));
+    garagePreviewModelRequests.request(vehicleId, acquireVehicleModelRequest(getVehicleDefinition(vehicleId)));
 });
 for (const id of ["carSelect", "trackSelect", "weather", "timeMode", "difficulty"]) {
     hud.bind(id, "change", updateGarageConfigurationReadouts);
@@ -529,7 +626,12 @@ function animate(now) {
     particles.update(paused ? 0 : realDt);
     if (frameIndex % quality.preset.mapEvery === 0) hud.drawMap($("minimap"), track, currentSnapshot, rivals);
     updateInterior(now);
-    renderer.render(scene, camera);
+    if (garagePreviewVisible) {
+        garagePreviewVehicle.rotation.y += realDt * 0.1;
+        renderer.render(garagePreviewScene, garagePreviewCamera);
+    } else {
+        renderer.render(scene, camera);
+    }
     perfTime += realDt; perfFrames++;
     if (perfTime >= 0.5) {
         fps = perfFrames / perfTime; frameTime = 1000 / fps;
@@ -543,12 +645,14 @@ function animate(now) {
         race: started ? getRaceHud() : null,
     });
 }
-addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener("resize", resizeRenderer);
+setGaragePreviewVisible(true);
 setWeather("sun"); setTime("day"); hud.drawMap($("minimap"), track, currentSnapshot, rivals); animationFrameId = requestAnimationFrame(animate);
 function disposeGame() {
     if (appDisposed) return;
     appDisposed = true;
     playerModelRequests.destroy();
+    garagePreviewModelRequests.destroy();
     cancelAnimationFrame(animationFrameId);
     started = false; paused = false;
     physics.stop();
@@ -558,6 +662,9 @@ function disposeGame() {
     player.dispose();
     playerAssetHandle?.release();
     playerAssetHandle = null;
+    garagePreviewVehicle.dispose();
+    garagePreviewAssetHandle?.release();
+    garagePreviewAssetHandle = null;
     for (const rival of rivals) {
         rival.mesh.dispose();
         rival.assetHandle?.release();
@@ -566,6 +673,8 @@ function disposeGame() {
     particles.dispose();
     scene.environment = null;
     scene.clear();
+    garagePreviewScene.environment = null;
+    garagePreviewScene.clear();
     vehicleAssetCache.dispose();
     applicationResources.dispose();
     disposeSharedCarResources();

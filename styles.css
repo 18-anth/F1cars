@@ -1766,6 +1766,22 @@ body[data-light="night"] .touring-dash {
     box-shadow: inset 0 -35px 70px #0002, inset 0 1px #ffffff08;
 }
 
+.garage-preview-renderer {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 68% 58%, #36e0ff20, transparent 40%),
+        linear-gradient(110deg, #06142155, #0b243859 54%, #06142164);
+}
+
+.garage-preview-renderer canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .garage-vehicle::after {
     position: absolute;
     right: 12%;
@@ -1896,6 +1912,7 @@ body[data-light="night"] .touring-dash {
 
 .garage-live-indicator {
     position: absolute;
+    z-index: 1;
     right: 17px;
     bottom: 15px;
     display: flex;
@@ -2426,4 +2443,153 @@ body[data-quality="low"] #menu {
     background:
         radial-gradient(ellipse at 68% 32%, #72231d24, transparent 44%),
         linear-gradient(110deg, #090a0d70 0%, #11121654 52%, #090a0d70 100%);
+}
+
+/* Return the garage to the original cyan glass palette with Russo One display type. */
+#menu {
+    background:
+        radial-gradient(ellipse at 68% 32%, #36e0ff22, transparent 48%),
+        linear-gradient(120deg, #04101c9c, #071c2b85 58%, #0615219c);
+    backdrop-filter: blur(11px) saturate(1.15);
+}
+
+#menu .garage-shell {
+    border-color: #d2f4ff52;
+    background: linear-gradient(145deg, #102b40d9, #071522d9 72%, #0a1a29dc);
+    box-shadow: 0 25px 100px #000b, 0 0 48px #36e0ff14, inset 0 1px 0 #ffffff25;
+    backdrop-filter: blur(22px) saturate(1.28);
+}
+
+.garage-shell {
+    font-family: Inter, system-ui, Segoe UI, Arial, sans-serif;
+    font-weight: 400;
+}
+
+.garage-header h1,
+.garage-vehicle h2,
+.garage-section-heading h2 {
+    font-family: "Russo One", Impact, "Arial Narrow", system-ui, sans-serif;
+    font-weight: 400;
+}
+
+.garage-eyebrow,
+.garage-overline,
+.garage-section-tag,
+.garage-header h1 em,
+.garage-section-tag span,
+.option-icon {
+    color: #71e9ff;
+}
+
+.garage-header h1 em {
+    font-style: italic;
+}
+
+.garage-section-tag span {
+    background: #36e0ff;
+    box-shadow: 0 0 9px #36e0ff;
+}
+
+.garage-vehicle {
+    border-color: #d2f4ff3d;
+    background:
+        radial-gradient(ellipse at 66% 80%, #36e0ff12, transparent 42%),
+        linear-gradient(100deg, #06142155, #0b243859 54%, #06142164);
+    box-shadow: inset 0 -35px 70px #0003, inset 0 1px #ffffff18;
+    backdrop-filter: blur(12px) saturate(1.12);
+}
+
+.garage-vehicle::after {
+    background: linear-gradient(90deg, transparent, #71e9ff68, transparent);
+}
+
+.garage-category {
+    color: #9ceeff;
+}
+
+.garage-section-heading h2 {
+    font-size: 15px;
+}
+
+.garage-setup,
+.garage-customization {
+    border-color: #d2f4ff38;
+    background: linear-gradient(145deg, #102b40b8, #071522c2);
+    box-shadow: inset 0 1px #ffffff17, 0 12px 30px #0003;
+    backdrop-filter: blur(15px) saturate(1.16);
+}
+
+.setup-option {
+    border-color: #d2f4ff2e;
+    background: #06142188;
+    backdrop-filter: blur(8px);
+}
+
+.setup-option:focus-within,
+.setup-option:hover {
+    border-color: #36e0ff85;
+    background: #0c2b3bcc;
+}
+
+.garage-shell select,
+.garage-shell .custom-text {
+    border-color: #d2f4ff42;
+    background-color: #0b2030e8;
+    font-family: Inter, system-ui, Segoe UI, Arial, sans-serif;
+}
+
+.garage-shell button {
+    font-family: Inter, system-ui, Segoe UI, Arial, sans-serif;
+    font-weight: 400;
+}
+
+.garage-shell select:focus-visible,
+.garage-shell .custom-text:focus-visible {
+    border-color: #36e0ff;
+    box-shadow: 0 0 0 2px #36e0ff38;
+}
+
+.color-option,
+.toggle-option {
+    border-color: #d2f4ff2e;
+    background: #06142188;
+}
+
+.color-option:focus-within,
+.color-option:hover {
+    border-color: #36e0ff78;
+    background: #0b2739c9;
+}
+
+.garage-utility-actions .secondary,
+.customization-heading .secondary,
+.garage-car-switches .secondary,
+.pause-garage-button {
+    border-color: #d2f4ff48;
+    background: #0b2030bd;
+    color: #e8f9ff;
+}
+
+.garage-car-switches .secondary:hover {
+    border-color: #36e0ff;
+    background: #0b3449d9;
+}
+
+.garage-footer .primary {
+    border-color: #7cecff;
+    background: linear-gradient(100deg, #007fa8, #00afd5 54%, #36d8f4);
+    color: #031621;
+    box-shadow: 0 8px 23px #00bfe933, inset 0 1px #ffffff65;
+    font-family: "Russo One", Impact, system-ui, sans-serif;
+    font-weight: 700;
+}
+
+.garage-footer .primary:hover {
+    box-shadow: 0 12px 30px #00bfe955, inset 0 1px #ffffff75;
+}
+
+body[data-quality="low"] #menu {
+    background:
+        radial-gradient(ellipse at 68% 32%, #36e0ff22, transparent 48%),
+        linear-gradient(120deg, #04101c9c, #071c2b85 58%, #0615219c);
 }
