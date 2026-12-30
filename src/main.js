@@ -9,6 +9,7 @@ import { createTrack } from "./world/track.js";
 import { installRoadLighting, brakeGlow, disposeSharedCarResources } from "./entities/car.js";
 import { createPlayerVehicle, createRivalVehicle } from "./entities/vehicleFactory.js";
 import { VehicleAssetCache } from "./entities/vehicleAssetCache.js";
+import { createVehicleModelRequestController } from "./entities/vehicleModelRequestController.js";
 import { VehiclePhysics } from "./physics/vehiclePhysics.js";
 import { ParticlePool } from "./fx/particles.js";
 import { CrashSequence } from "./fx/crashSequence.js";
@@ -63,7 +64,17 @@ const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.colorSpace = T
 applicationResources.track(skyDome);
 
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
+let appDisposed = false;
 const player = createPlayerVehicle({ THREE, world: vehicleLayer, vehicleId: "sport", quality: initialQuality.level });
+const playerModelRequests = createVehicleModelRequestController({
+    getVehicleId: () => player.vehicleId,
+    applyModel: (model, modelConfig) => player.setModel(model, modelConfig),
+    isAlive: () => !appDisposed,
+    onError: (error, vehicleId) => {
+        console.error(`Failed to apply the visual model for "${vehicleId}".`, error);
+        hud.showToast(`No se pudo cargar el modelo de ${getVehicleDefinition(vehicleId).name}.`);
+    },
+});
 const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee];
 const rivalVehicleIds = ["supra", "gtr", "corolla", "supra"];
 const rivals = rivalColors.map((color, i) => {
@@ -340,11 +351,7 @@ hud.bind("carSelect", "change", (event) => {
     player.setType(vehicleId);
     hud.setGarageInfo(getVehicleDefinition(vehicleId).description);
     syncVehicleCustomizationControls();
-    vehicleAssetPromises.get(vehicleId)?.then(({ asset, modelConfig }) => {
-        if (!appDisposed) player.setModel(asset.model, modelConfig);
-    }).catch((error) => {
-        console.error(`Failed to apply the visual model for "${vehicleId}".`, error);
-    });
+    playerModelRequests.request(vehicleId, vehicleAssetPromises.get(vehicleId));
 });
 hud.bind("prevCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value, -1); $("carSelect").dispatchEvent(new Event("change")); });
 hud.bind("nextCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value); $("carSelect").dispatchEvent(new Event("change")); });
@@ -357,7 +364,7 @@ hud.bind("backToGarage", "click", openGarage);
 
 document.addEventListener("pointerdown", (event) => { if (started || event.target.closest("#start")) return; initAudio().then(() => { if (!started) audio.startMenuMusic(); }); }, { once: true });
 
-let last = performance.now(), frameIndex = 0, perfTime = 0, perfFrames = 0, fps = 0, frameTime = 0, animationFrameId = 0, appDisposed = false;
+let last = performance.now(), frameIndex = 0, perfTime = 0, perfFrames = 0, fps = 0, frameTime = 0, animationFrameId = 0;
 const mirrorCamera = new THREE.PerspectiveCamera(36, 4, 0.15, 800);
 const mirrorTarget = new THREE.Vector3();
 const rearGlass = $("rearGlass");
@@ -443,6 +450,7 @@ setWeather("sun"); setTime("day"); hud.drawMap($("minimap"), track, currentSnaps
 function disposeGame() {
     if (appDisposed) return;
     appDisposed = true;
+    playerModelRequests.destroy();
     cancelAnimationFrame(animationFrameId);
     started = false; paused = false;
     physics.stop();
