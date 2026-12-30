@@ -281,8 +281,9 @@
     =========================================== -->
     <div id="pauseOverlay" hidden>
 
-        <div class="card">
+        <div class="card pause-card">
 
+            <p class="garage-eyebrow">RACE CONTROL CENTER</p>
             <h2>PAUSA</h2>
 
             <p class="sub">
@@ -291,6 +292,9 @@
 
             <button class="primary" id="resumeRace" type="button">
                 CONTINUAR CARRERA
+            </button>
+            <button class="secondary pause-garage-button" id="endRace" type="button">
+                TERMINAR CARRERA Y VOLVER AL GARAJE
             </button>
 
         </div>
@@ -302,205 +306,173 @@
     =========================================== -->
     <div id="menu">
 
-        <div class="card">
-
-            <h1>F1<br>RACING 2.0</h1>
-
-            <p class="sub">
-                Elige un circuito, ajusta el coche y compite contra cuatro rivales.
-                El clima y el desnivel cambian la frenada.
-            </p>
-
-            <div class="grid">
-
+        <div class="card garage-shell">
+            <header class="garage-header">
                 <div>
-                    <label for="trackSelect">PISTA</label>
-                    <select id="trackSelect"></select>
+                    <p class="garage-eyebrow">F1 RACING 2.0 <span>·</span> RACE CONTROL CENTER</p>
+                    <h1>PREPARA LA <em>COMPETICIÓN</em></h1>
+                    <p class="garage-intro">Selecciona tu circuito, configura las condiciones de carrera y prepara tu
+                        vehículo para competir contra cuatro rivales.</p>
                 </div>
-
-                <div>
-                    <label for="carSelect">VEHÍCULO</label>
-
-                    <select id="carSelect">
-                        <option value="sport"> GT · Deportivo</option>
-                        <option value="rally">Rally X · Todoterreno</option>
-                        <option value="classic">Retro 68 · Clásico</option>
-                        <option value="corolla">Toyota Corolla Hatchback</option>
-                        <option value="gtr">Nissan GT-R R35</option>
-                        <option value="supra">Toyota GR Supra A90</option>
-                    </select>
+                <div class="garage-ready"><span></span>
+                    <div><strong>GARAGE</strong><small>LISTO PARA SALIR</small></div>
                 </div>
+            </header>
 
-                <div>
-                    <label for="weather">CLIMA</label>
-                    <select id="weather">
-                        <option value="sun">Soleado</option>
-                        <option value="rain">Lluvia</option>
-                    </select>
+            <section class="garage-vehicle" aria-label="Vista previa 3D y vehículo seleccionado">
+                <div class="garage-vehicle-copy">
+                    <p class="garage-section-tag"><span></span> VISTA 3D EN VIVO</p>
+                    <p class="garage-overline">CONFIGURACIÓN SELECCIONADA</p>
+                    <h2 id="garageVehicleName">Kukis GT</h2>
+                    <p id="garageVehicleCategory" class="garage-category">GT · DEPORTIVO</p>
+                    <div class="garage-car-meta">
+                        <span><small>IDENTIFICACIÓN</small><strong id="garageVehicleId">SPORT</strong></span>
+                        <span><small>CARROCERÍA</small><strong>FERRARI 458</strong></span>
+                    </div>
+                    <div class="garage-color-swatches" aria-label="Colores actuales del vehículo">
+                        <span><i id="garagePrimarySwatch"></i> PRINCIPAL</span>
+                        <span><i id="garageSecondarySwatch"></i> SECUNDARIO</span>
+                        <span><i id="garageWheelSwatch"></i> LLANTAS</span>
+                    </div>
+                    <div class="garage-car-switches">
+                        <button class="secondary" id="prevCar" type="button" aria-label="Vehículo anterior">← ANTERIOR</button>
+                        <button class="secondary" id="nextCar" type="button" aria-label="Vehículo siguiente">SIGUIENTE →</button>
+                    </div>
                 </div>
-
-                <div>
-                    <label for="timeMode">HORA</label>
-                    <select id="timeMode">
-                        <option value="day">Día</option>
-                        <option value="sunset" selected>Atardecer</option>
-                        <option value="night">Noche</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="difficulty">DIFICULTAD</label>
-                    <select id="difficulty">
-                        <option value="easy">Paseo / fácil</option>
-                        <option value="normal" selected>Normal</option>
-                        <option value="hard">Rivales rápidos</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="quality">CALIDAD GRÁFICA</label>
-
-                    <select id="quality">
-                        <option value="auto" selected>Automática</option>
-                        <option value="low">Baja · máxima fluidez</option>
-                        <option value="medium">Media · equilibrada</option>
-                        <option value="high">Alta · más detalle</option>
-                    </select>
-
-                    <p class="quality-note">
-                        AUTO ajusta adornos y partículas antes de afectar a los controles.
-                    </p>
-                </div>
-
-            </div>
-
-            <p class="quality-note">
-                Las seis configuraciones comparten la carrocería Ferrari 458;
-                cambian sus prestaciones y colores.
-            </p>
-
-            <!-- PERSONALIZACIÓN -->
-            <section id="vehicleCustomization" aria-label="Personalización del vehículo">
-
-                <div class="customization-heading">
-
-                    <strong>PERSONALIZACIÓN</strong>
-
-                    <button class="secondary" id="resetCustomization" type="button">
-                        Restablecer
-                    </button>
-
-                </div>
-
-                <p class="customization-hint">
-                    Elige una combinación; se aplica al instante.
-                </p>
-
-                <div class="customization-grid">
-
-                    <label class="color-option" for="primaryColor">
-                        Color principal
-                        <input id="primaryColor" type="color" value="#05a9e8">
-                        <output id="primaryColorValue">#05A9E8</output>
-                    </label>
-
-                    <label class="color-option" for="secondaryColor">
-                        Color secundario
-                        <input id="secondaryColor" type="color" value="#ffffff">
-                        <output id="secondaryColorValue">#FFFFFF</output>
-                    </label>
-
-                    <label class="color-option" for="wheelColor">
-                        Color de llantas
-                        <input id="wheelColor" type="color" value="#b9c6ca">
-                        <output id="wheelColorValue">#B9C6CA</output>
-                    </label>
-
-                    <label for="paintFinish">
-                        Acabado de pintura
-
-                        <select id="paintFinish">
-                            <option value="metallic">Metalizada</option>
-                            <option value="pearl">Perlada</option>
-                            <option value="matte">Mate</option>
-                        </select>
-                    </label>
-
-                    <label for="raceNumber">
-                        Número de competición
-
-                        <input id="raceNumber" class="custom-text" type="text" maxlength="4"
-                            pattern="[A-Za-z0-9\-]{1,4}" placeholder="27" autocomplete="off">
-                    </label>
-
-                    <label for="vinylLogo">
-                        Logotipo (texto)
-
-                        <input id="vinylLogo" class="custom-text" type="text" maxlength="24" placeholder="RACING"
-                            autocomplete="off">
-                    </label>
-
-                    <label for="vinylPattern">
-                        Patrón de vinilo
-
-                        <select id="vinylPattern">
-                            <option value="none">Sin patrón</option>
-                            <option value="checkerboard">Cuadros</option>
-                            <option value="speed">Velocidad</option>
-                        </select>
-                    </label>
-
-                    <label class="toggle-option" for="carbonFiber">
-                        <input id="carbonFiber" type="checkbox" checked>
-                        Fibra de carbono
-                    </label>
-
-                    <label class="toggle-option" for="vinylStripes">
-                        <input id="vinylStripes" type="checkbox">
-                        Franjas deportivas
-                    </label>
-
-                </div>
-
+                <div class="garage-live-indicator"><span></span> THREE.JS · PREVIEW</div>
             </section>
 
-            <div id="trackInfo">
-                Urban Sprint · Circuito urbano rápido.
+            <div class="garage-content">
+                <section class="garage-setup" aria-labelledby="setupHeading">
+                    <div class="garage-section-heading">
+                        <div>
+                            <p class="garage-overline">ESTRATEGIA DE CARRERA</p>
+                            <h2 id="setupHeading">CONFIGURACIÓN</h2>
+                        </div>
+                        <span>01 — 02</span>
+                    </div>
+
+                    <div class="garage-options">
+                        <div class="setup-option">
+                            <label for="trackSelect"><span class="option-icon">⌖</span> CIRCUITO</label>
+                            <select id="trackSelect"></select>
+                            <small id="trackSetupHint" class="setup-hint">Urban Sprint · rápida</small>
+                        </div>
+                        <div class="setup-option">
+                            <label for="carSelect"><span class="option-icon">▰</span> VEHÍCULO</label>
+                            <select id="carSelect">
+                                <option value="sport"> GT · Deportivo</option>
+                                <option value="rally">Rally X · Todoterreno</option>
+                                <option value="classic">Retro 68 · Clásico</option>
+                                <option value="corolla">Toyota Corolla Hatchback</option>
+                                <option value="gtr">Nissan GT-R R35</option>
+                                <option value="supra">Toyota GR Supra A90</option>
+                            </select>
+                            <small id="garageInfo" class="setup-hint">Deportivo equilibrado · aceleración y velocidad
+                                punta.</small>
+                        </div>
+                        <div class="setup-option">
+                            <label for="weather"><span class="option-icon">☀</span> CLIMA</label>
+                            <select id="weather">
+                                <option value="sun">Soleado</option>
+                                <option value="rain">Lluvia</option>
+                            </select>
+                            <small id="weatherSetupHint" class="setup-hint">Pista seca · agarre estable</small>
+                        </div>
+                        <div class="setup-option">
+                            <label for="timeMode"><span class="option-icon">◷</span> HORA</label>
+                            <select id="timeMode">
+                                <option value="day">Día</option>
+                                <option value="sunset" selected>Atardecer</option>
+                                <option value="night">Noche</option>
+                            </select>
+                            <small id="timeSetupHint" class="setup-hint">Luz cálida de última hora</small>
+                        </div>
+                        <div class="setup-option">
+                            <label for="difficulty"><span class="option-icon">⌁</span> DIFICULTAD</label>
+                            <select id="difficulty">
+                                <option value="easy">Paseo / fácil</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="hard">Rivales rápidos</option>
+                            </select>
+                            <small id="difficultySetupHint" class="setup-hint">Ritmo equilibrado</small>
+                        </div>
+                        <div class="setup-option quality-option">
+                            <label for="quality"><span class="option-icon">◈</span> CALIDAD GRÁFICA</label>
+                            <select id="quality">
+                                <option value="auto" selected>Automática</option>
+                                <option value="low">Baja · máxima fluidez</option>
+                                <option value="medium">Media · equilibrada</option>
+                                <option value="high">Alta · más detalle</option>
+                            </select>
+                            <small class="setup-hint">AUTO reduce adornos y partículas antes de afectar los
+                                controles.</small>
+                        </div>
+                    </div>
+
+                    <div class="garage-setup-footer">
+                        <p id="trackInfo">Urban Sprint · Circuito urbano rápido.</p>
+                        <div class="garage-utility-actions">
+                            <button class="secondary" popovertarget="mixPanel" type="button">♫
+                                <span>MEZCLADOR</span></button>
+                            <button class="secondary" id="soundBtn" type="button">🔊 SONIDO: ACTIVADO</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="vehicleCustomization" class="garage-customization"
+                    aria-label="Personalización del vehículo">
+                    <div class="customization-heading">
+                        <div>
+                            <p class="garage-overline">AJUSTES DE CARROCERÍA</p><strong>CONFIGURADOR</strong>
+                        </div>
+                        <button class="secondary" id="resetCustomization" type="button">RESTAURAR</button>
+                    </div>
+                    <p class="customization-hint">Los cambios se aplican directamente al modelo 3D.</p>
+                    <div class="customization-grid">
+                        <label class="color-option" for="primaryColor">Color principal<input id="primaryColor"
+                                type="color" value="#05a9e8"><output id="primaryColorValue">#05A9E8</output></label>
+                        <label class="color-option" for="secondaryColor">Color secundario<input id="secondaryColor"
+                                type="color" value="#ffffff"><output id="secondaryColorValue">#FFFFFF</output></label>
+                        <label class="color-option" for="wheelColor">Color de llantas<input id="wheelColor" type="color"
+                                value="#b9c6ca"><output id="wheelColorValue">#B9C6CA</output></label>
+                        <label for="paintFinish">Acabado de pintura
+                            <select id="paintFinish">
+                                <option value="metallic">Metalizada</option>
+                                <option value="pearl">Perlada</option>
+                                <option value="matte">Mate</option>
+                            </select>
+                        </label>
+                        <label for="raceNumber">Número de competición
+                            <input id="raceNumber" class="custom-text" type="text" maxlength="4"
+                                pattern="[A-Za-z0-9\-]{1,4}" placeholder="27" autocomplete="off">
+                        </label>
+                        <label for="vinylLogo">Logotipo
+                            <input id="vinylLogo" class="custom-text" type="text" maxlength="24" placeholder="RACING"
+                                autocomplete="off">
+                        </label>
+                        <label for="vinylPattern">Patrón de vinilo
+                            <select id="vinylPattern">
+                                <option value="none">Sin patrón</option>
+                                <option value="checkerboard">Cuadros</option>
+                                <option value="speed">Velocidad</option>
+                            </select>
+                        </label>
+                        <label class="toggle-option" for="carbonFiber"><input id="carbonFiber" type="checkbox" checked>
+                            Fibra de carbono</label>
+                        <label class="toggle-option" for="vinylStripes"><input id="vinylStripes" type="checkbox">
+                            Franjas deportivas</label>
+                    </div>
+                    <p class="garage-shared-model">SEIS CONFIGURACIONES <span>·</span> UNA CARROCERÍA COMPARTIDA</p>
+                </section>
             </div>
 
-            <button class="secondary" popovertarget="mixPanel">
-                Mezclar audio
-            </button>
-
-            <div id="garageInfo">
-                Deportivo equilibrado · aceleración y velocidad punta.
-            </div>
-
-            <div class="row">
-
-                <button class="secondary" id="prevCar">
-                    ◀ Vehículo
-                </button>
-
-                <button class="secondary" id="nextCar">
-                    Vehículo ▶
-                </button>
-
-                <button class="secondary" id="soundBtn">
-                    🔊 Sonido: activado
-                </button>
-
-            </div>
-
-            <p class="sub">
-                ↑ Acelera · ↓ Frena · ← → Gira · Espacio pausa.
-                En pantalla táctil, usa los pedales y las flechas.
-            </p>
-
-            <button class="primary" id="start">
-                ARRANCAR MOTOR
-            </button>
-
+            <footer class="garage-footer">
+                <div class="garage-shortcuts"><span>↑↓ ACELERAR / FRENAR</span><span>←→ DIRECCIÓN</span><span>ESPACIO
+                        PAUSA</span></div>
+                <button class="primary" id="start" type="button" aria-label="Iniciar carrera"><span>INICIAR
+                        CARRERA</span><b aria-hidden="true">→</b></button>
+            </footer>
         </div>
 
     </div>
@@ -613,7 +585,8 @@
     <div id="raceOver" role="dialog" aria-modal="true" aria-labelledby="raceResultTitle">
         <section class="card results-card">
             <header class="results-header">
-                <div class="results-brand"><span class="results-mark" aria-hidden="true">LK</span> LOS KUKIS RACING</div>
+                <div class="results-brand"><span class="results-mark" aria-hidden="true">LK</span> LOS KUKIS RACING
+                </div>
                 <p class="results-kicker">CARRERA FINALIZADA <span></span></p>
                 <h2 id="raceResultTitle">¡BUEN TRABAJO!</h2>
                 <p id="raceResultMessage" class="results-message"></p>
@@ -624,7 +597,8 @@
                     <p class="results-overline">RESULTADO FINAL</p>
                     <strong id="raceResultPosition" class="results-rank">P2</strong>
                     <strong id="raceResultPlace" class="results-place">2.º LUGAR</strong>
-                    <span class="results-pilots">DE <strong id="raceResultPilots" data-count-up="0">5</strong> PILOTOS</span>
+                    <span class="results-pilots">DE <strong id="raceResultPilots" data-count-up="0">5</strong>
+                        PILOTOS</span>
                 </section>
 
                 <section class="results-classification" aria-labelledby="raceClassificationTitle">
@@ -655,7 +629,8 @@
                 <button class="primary" id="retry">VOLVER A CORRER</button>
                 <button class="secondary" id="backToGarage">
                     <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                        <path d="M3 10.5 12 4l9 6.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5zM8 21v-7h8v7M7 10h10" />
+                        <path
+                            d="M3 10.5 12 4l9 6.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5zM8 21v-7h8v7M7 10h10" />
                     </svg>
                     VOLVER AL GARAJE
                 </button>

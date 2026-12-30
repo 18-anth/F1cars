@@ -341,6 +341,7 @@ hud.bindQuality((mode) => { quality.setMode(mode); hud.showToast(mode === "auto"
 hud.bind("cameraBtn", "click", () => handleAction("camera"));
 hud.bind("pauseRace", "click", toggleRacePause);
 hud.bind("resumeRace", "click", toggleRacePause);
+hud.bind("endRace", "click", openGarage);
 function updateColorReadout(inputId, outputId) {
     hud.setText(outputId, $(inputId).value.toUpperCase());
 }
@@ -360,6 +361,44 @@ function syncVehicleCustomizationControls() {
     updateColorReadout("primaryColor", "primaryColorValue");
     updateColorReadout("secondaryColor", "secondaryColorValue");
     updateColorReadout("wheelColor", "wheelColorValue");
+    updateGarageConfigurationReadouts();
+}
+function updateGarageConfigurationReadouts() {
+    const vehicle = $("carSelect");
+    const selectedVehicleName = vehicle.selectedOptions[0]?.textContent.trim() || "Vehículo";
+    const categories = {
+        sport: "GT · DEPORTIVO",
+        rally: "RALLY · TODOTERRENO",
+        classic: "CLÁSICO · RETRO",
+        corolla: "COMPACTO · ESTABLE",
+        gtr: "DEPORTIVO · ALTO RENDIMIENTO",
+        supra: "DEPORTIVO · GT",
+    };
+    $("garageVehicleName").textContent = selectedVehicleName.replace(/^[·\s]+/, "");
+    $("garageVehicleCategory").textContent = categories[vehicle.value] || "CONFIGURACIÓN DE CARRERA";
+    $("garageVehicleId").textContent = vehicle.value.toUpperCase();
+    $("garagePrimarySwatch").style.backgroundColor = $("primaryColor").value;
+    $("garageSecondarySwatch").style.backgroundColor = $("secondaryColor").value;
+    $("garageWheelSwatch").style.backgroundColor = $("wheelColor").value;
+
+    const setupHints = {
+        trackSelect: ["trackSetupHint", (option) => option.textContent.trim()],
+        weather: ["weatherSetupHint", (option) => option.value === "rain" ? "Pista mojada · agarre reducido" : "Pista seca · agarre estable"],
+        timeMode: ["timeSetupHint", (option) => ({
+            day: "Luz natural · visibilidad clara",
+            sunset: "Luz cálida de última hora",
+            night: "Carrera nocturna · luces activas",
+        })[option.value]],
+        difficulty: ["difficultySetupHint", (option) => ({
+            easy: "Ritmo relajado",
+            normal: "Ritmo equilibrado",
+            hard: "Rivales de ritmo alto",
+        })[option.value]],
+    };
+    for (const [selectId, [hintId, describe]] of Object.entries(setupHints)) {
+        const select = $(selectId);
+        $(hintId).textContent = describe(select.selectedOptions[0]);
+    }
 }
 function applyVinylControls() {
     const number = $("raceNumber").value.trim();
@@ -406,6 +445,12 @@ hud.bind("carSelect", "change", (event) => {
     if (vehicleId === player.vehicleId) return;
     playerModelRequests.request(vehicleId, acquireVehicleAsset(getVehicleDefinition(vehicleId)));
 });
+for (const id of ["carSelect", "trackSelect", "weather", "timeMode", "difficulty"]) {
+    hud.bind(id, "change", updateGarageConfigurationReadouts);
+}
+for (const id of ["primaryColor", "secondaryColor", "wheelColor"]) {
+    hud.bind(id, "input", updateGarageConfigurationReadouts);
+}
 hud.bind("prevCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value, -1); $("carSelect").dispatchEvent(new Event("change")); });
 hud.bind("nextCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value); $("carSelect").dispatchEvent(new Event("change")); });
 hud.bind("weather", "change", (event) => setWeather(event.target.value));
