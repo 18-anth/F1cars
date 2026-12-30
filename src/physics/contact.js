@@ -19,6 +19,12 @@ export function asphaltHeight(vertices, x, z, t) {
 }
 
 export function groundVehicle(root,wheels,track,t,yaw,modelSign) {
+    if (wheels.length === 0) {
+        root.rotation.set(0,yaw,0,"YXZ");
+        root.position.y=track.heightAt(root.position.x,root.position.z,t);
+        root.updateMatrix();
+        return;
+    }
     const c=Math.cos(yaw), s=Math.sin(yaw);
     let height=0, across=0, along=0;
     for (const wheel of wheels) {

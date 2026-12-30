@@ -86,6 +86,9 @@ test("catalog applies the Ferrari gameplay and material baseline to every vehicl
         getVehicleDefinition("sport").modelConfig.materialRoles.paint[0],
         "body",
     );
+    for (const id of ["iso-grifo", "low-poly"]) {
+        assert.deepEqual(getVehicleDefinition(id).modelConfig.orientation, [0, Math.PI, 0]);
+    }
     assert.deepEqual(getVehiclePhysicsProfile("default"), {
         mass: 1180,
         wheelBase: 2.7,

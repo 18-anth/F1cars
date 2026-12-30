@@ -141,7 +141,8 @@ const definitions = [
         modelPath: "models/CAR_iso_Grifo.obj",
         modelConfig: {
             scale: 0.005,
-            position: [-1.7866, 0.0944, 0.1583],
+            orientation: [0, Math.PI, 0],
+            position: [1.7866, 0.0944, -0.1583],
             hiddenObjects: ["background"],
             materialRoles: {
                 paint: ["car car1"],
@@ -175,7 +176,8 @@ const definitions = [
         modelPath: "models/low_poly_car_obj/low poly car obj.obj",
         modelConfig: {
             scale: 0.52,
-            position: [0, 0.4458, 1.0986],
+            orientation: [0, Math.PI, 0],
+            position: [0, 0.4458, -1.0986],
             materialRoles: {
                 paint: ["NEGRO_CUERPO"],
                 glass: ["VIDRIO"],
