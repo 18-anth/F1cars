@@ -19,13 +19,13 @@ import {
 import { VehicleAssetCache } from "../src/entities/vehicleAssetCache.js";
 
 const expectedStats = {
-    corolla: [59, 22, 1.05],
-    gtr: [84, 35, 1.15],
-    supra: [78, 32, 1.02],
+    corolla: [76, 31, 1],
+    gtr: [76, 31, 1],
+    supra: [76, 31, 1],
     sport: [76, 31, 1],
-    rally: [65, 26, 1.28],
-    classic: [58, 22, 0.88],
-    "iso-grifo": [58, 22, 0.88],
+    rally: [76, 31, 1],
+    classic: [76, 31, 1],
+    "iso-grifo": [76, 31, 1],
     "low-poly": [76, 31, 1],
 };
 const expectedColors = {
@@ -39,13 +39,14 @@ const expectedColors = {
     "low-poly": 0x343a42,
 };
 
-test("catalog registers current IDs with unique IDs and unchanged stats", () => {
+test("catalog applies the Ferrari gameplay and material baseline to every vehicle", () => {
     const definitions = getVehicleDefinitions();
     assert.deepEqual(
         definitions.map(({ id }) => id),
         Object.keys(expectedStats),
     );
     assert.equal(new Set(definitions.map(({ id }) => id)).size, definitions.length);
+    const sharedCustomizationFeatures = getVehicleDefinition("sport").customization.features;
     for (const [id, [max, acc, grip]] of Object.entries(expectedStats)) {
         const definition = getVehicleDefinition(id);
         assert.deepEqual(
@@ -61,10 +62,10 @@ test("catalog registers current IDs with unique IDs and unchanged stats", () => 
             [max, acc, grip],
         );
         assert.equal(definition.color, expectedColors[id]);
-        assert.equal(
-            definition.physicsProfile,
-            id === "rally" ? "rally" : ["classic", "iso-grifo"].includes(id) ? "classic" : "default",
-        );
+        assert.equal(definition.physicsProfile, "default");
+        assert.equal(definition.materialProfile, "sport");
+        assert.equal(definition.customization.supported, true);
+        assert.deepEqual(definition.customization.features, sharedCustomizationFeatures);
         const modelPaths = {
             sport: null,
             "iso-grifo": "models/CAR_iso_Grifo.obj",
