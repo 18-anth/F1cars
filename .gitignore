@@ -80,3 +80,9 @@ yarn-error.log*
 /public/models/car/car.max
 /public/models/low_poly_car_obj/low poly car obj.mtl
 /public/models/low_poly_car_obj/low poly car obj.obj
+
+
+public/models/CAR_iso_Grifo.obj
+public/models/car/car.max
+public/models/low_poly_car_obj/low poly car obj.mtl
+public/models/low_poly_car_obj/low poly car obj.obj
