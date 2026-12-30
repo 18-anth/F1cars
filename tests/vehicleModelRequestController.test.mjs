@@ -109,6 +109,31 @@ test("an error from the current load is reported and preserves the current visua
     assert.equal(harness.errors[0].error.message, "current load failed");
 });
 
+test("an applyModel error preserves the previous visual and releases the failed handle", async () => {
+    let selectedVehicleId = "old";
+    let visualModel = "old-model";
+    let released = 0;
+    const controller = createVehicleModelRequestController({
+        getVehicleId: () => selectedVehicleId,
+        applyModel: () => {
+            throw new Error("apply failed");
+        },
+        onError: () => {},
+    });
+
+    const handle = {
+        asset: { model: "new-model" },
+        modelConfig: null,
+        release: () => { released++; },
+    };
+    const result = await controller.request("new", Promise.resolve(handle));
+
+    assert.equal(result, false);
+    assert.equal(visualModel, "old-model");
+    assert.equal(selectedVehicleId, "old");
+    assert.equal(released, 1);
+});
+
 test("destroying the player invalidates responses still in flight", async () => {
     const harness = createHarness();
     const pending = deferred();

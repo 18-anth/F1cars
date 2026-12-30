@@ -190,3 +190,98 @@ test("dispose is idempotent even with released handles", async () => {
     cache.dispose();
     assert.equal(disposals, 1);
 });
+
+test("a released handle rejects asset access while a live handle remains valid", async () => {
+    const cache = new VehicleAssetCache({
+        decoderPath: "/draco/",
+        loadAsset: async () => createAsset().asset,
+    });
+    const first = await cache.acquire("shared");
+    const second = await cache.acquire("shared");
+    const liveAsset = second.asset;
+
+    first.release();
+    assert.throws(() => first.asset, /released/);
+    assert.equal(second.asset, liveAsset);
+    second.release();
+});
+
+test("a completed preload is reused without a second load", async () => {
+    let loads = 0;
+    const cache = new VehicleAssetCache({
+        decoderPath: "/draco/",
+        loadAsset: async () => {
+            loads++;
+            return createAsset().asset;
+        },
+    });
+    const preload = cache.preload("shared");
+    await preload.ready;
+    const handle = await cache.acquire("shared");
+
+    assert.equal(loads, 1);
+    assert.equal(cache.entries.get("shared").preloads.size, 1);
+    assert.equal(handle.asset.model, cache.entries.get("shared").asset.model);
+    preload.release();
+    handle.release();
+    assert.equal(cache.entries.has("shared"), false);
+});
+
+test("releasing a preload explicitly removes an unused entry", async () => {
+    const cache = new VehicleAssetCache({
+        decoderPath: "/draco/",
+        loadAsset: async () => createAsset().asset,
+    });
+    const preload = cache.preload("shared");
+    await preload.ready;
+    preload.release();
+    preload.release();
+
+    assert.equal(cache.entries.has("shared"), false);
+});
+
+test("dispose releases pending preloads and invalidates their late assets", async () => {
+    let resolveLoad;
+    let disposals = 0;
+    const cache = new VehicleAssetCache({
+        decoderPath: "/draco/",
+        loadAsset: () => new Promise((resolve) => { resolveLoad = resolve; }),
+    });
+    const preload = cache.preload("shared");
+    cache.dispose();
+
+    const geometry = new THREE.BoxGeometry();
+    geometry.addEventListener("dispose", () => disposals++);
+    const scene = new THREE.Group();
+    scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()));
+    resolveLoad({ model: scene, scene, animations: [] });
+    await assert.rejects(preload.ready, /cache entry was closed/);
+    assert.equal(disposals, 1);
+    assert.equal(cache.entries.size, 0);
+});
+
+test("five independent consumers share one Ferrari load until the last release", async () => {
+    let loads = 0;
+    let disposals = 0;
+    const cache = new VehicleAssetCache({
+        decoderPath: "/draco/",
+        loadAsset: async () => {
+            loads++;
+            const geometry = new THREE.BoxGeometry();
+            geometry.addEventListener("dispose", () => disposals++);
+            const scene = new THREE.Group();
+            scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()));
+            return { model: scene, scene, animations: [] };
+        },
+    });
+    const handles = await Promise.all(
+        Array.from({ length: 5 }, () => cache.acquire("ferrari")),
+    );
+
+    assert.equal(loads, 1);
+    assert.equal(new Set(handles.map((handle) => handle.asset)).size, 1);
+    handles.slice(0, 4).forEach((handle) => handle.release());
+    assert.equal(disposals, 0);
+    handles[4].release();
+    assert.equal(disposals, 1);
+});

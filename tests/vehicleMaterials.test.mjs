@@ -323,6 +323,30 @@ test("customization changes materials in place and isolates vinyl/resource lifet
                 secondaryColor: "#00aa44",
             },
         });
+
+        test("setTypeAndModel keeps the previous vehicle when visual preparation fails", () => {
+            const world = new THREE.Group();
+            const player = createPlayerCar({
+                THREE,
+                world,
+                type: "sport",
+                quality: "high",
+            });
+            const previousVehicleId = player.vehicleId;
+            const previousChildren = player.visual.children.length;
+
+            assert.throws(
+                () => player.setTypeAndModel("gtr", {
+                    clone() {
+                        throw new Error("invalid model");
+                    },
+                }),
+                /invalid model/,
+            );
+            assert.equal(player.vehicleId, previousVehicleId);
+            assert.equal(player.visual.children.length, previousChildren);
+            player.dispose();
+        });
         assert.equal(player.visual.children[0].geometry, originalGeometry, "customization does not rebuild vehicle geometry");
         const paint = firstMeshMaterial(player.visual);
         const firstVinyl = paint.userData.vehicleVinylTexture;

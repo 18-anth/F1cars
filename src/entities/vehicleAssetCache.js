@@ -61,7 +61,7 @@ export class VehicleAssetCache {
         if (entry.closed || entry.handles.size || entry.preloads.size) return;
         entry.closed = true;
         entry.resources.dispose();
-        this.diagnostics.assetsReleased++;
+        if (entry.asset) this.diagnostics.assetsReleased++;
         if (this.entries.get(modelPath) === entry) this.entries.delete(modelPath);
     }
 
@@ -140,7 +140,7 @@ export class VehicleAssetCache {
         for (const entry of this.entries.values()) {
             entry.closed = true;
             entry.resources.dispose();
-            this.diagnostics.assetsReleased++;
+            if (entry.asset) this.diagnostics.assetsReleased++;
         }
         this.entries.clear();
     }
