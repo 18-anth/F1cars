@@ -8,6 +8,7 @@ import {
     createDefaultVehicleCustomization,
     mergeVehicleCustomization,
 } from "../materials/vehicleCustomization.js";
+import { adaptVehicleVisual } from "./vehicleVisualAdapter.js";
 
 export { CAR_SPECS };
 
@@ -25,47 +26,13 @@ function alloyWheel(THREE, parent, side, radius, depth, metal) {
     }
 }
 
-function addFerrariModel(THREE, template, visual, materials, quality, brakeLights, isolateDamageMesh) {
-    const model = template.clone(true);
-    const body = model.getObjectByName("body");
-    const wheels = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
-        .map((name) => model.getObjectByName(name));
-    const brakeLight = new THREE.MeshStandardMaterial({
-        color: 0x8f1618,
-        emissive: 0x560808,
-        emissiveIntensity: 0.5,
-        roughness: 0.32,
+function addVehicleModel(THREE, template, visual, materials, quality, brakeLights, isolateDamageMesh, modelConfig) {
+    const adapted = adaptVehicleVisual({
+        THREE, template, materials, quality, brakeLights, modelConfig,
     });
-    const glass = new THREE.MeshPhysicalMaterial({
-        color: 0xb5d1dc,
-        metalness: 0.08,
-        roughness: quality === "low" ? 0.2 : 0.08,
-        clearcoat: quality === "low" ? 0.45 : 1,
-        clearcoatRoughness: 0.04,
-        transmission: quality === "low" ? 0 : 0.68,
-        thickness: 0.2,
-        ior: 1.45,
-    });
-
-    model.traverse((object) => {
-        if (!object.isMesh) return;
-        object.castShadow = true;
-        object.receiveShadow = true;
-        if (object.name === "body") object.material = materials.paint;
-        else if (object.name === "glass") object.material = glass;
-        else if (object.name === "trim") object.material = materials.details;
-        else if (object.name === "tire") object.material = materials.rubber;
-        else if (object.name.startsWith("rim_")) object.material = materials.alloy;
-        else if (object.name === "carbon_fibre_trim" || object.name === "carbon fibre") {
-            object.material = materials.carbon;
-        } else if (object.name === "lights_red") {
-            object.material = brakeLight;
-        }
-    });
-    if (isolateDamageMesh) body.geometry = body.geometry.clone();
-    visual.add(model);
-    brakeLights.push(brakeLight);
-    return { body, wheels, frontWheels: wheels.slice(0, 2) };
+    if (isolateDamageMesh && adapted.body?.geometry) adapted.body.geometry = adapted.body.geometry.clone();
+    visual.add(adapted.model);
+    return adapted;
 }
 
 let shadowTexture;
@@ -153,6 +120,7 @@ export function createPlayerCar({
     let materials;
     let materialVariants = new Map();
     let vinylUvScale = [1, 1];
+    let vehicleModelConfig = null;
     let customization = mergeVehicleCustomization(createDefaultVehicleCustomization(getVehicleSpec(type).color), initialCustomization);
     let hasCustomPrimaryColor = initialCustomization.primaryColor !== undefined;
     const wheels = [], frontWheels = [], brakeLights = [];
@@ -237,10 +205,12 @@ export function createPlayerCar({
         bodyMaterial = materials.paint;
         visualResources.track(materials.details);
         if (vehicleModel) {
-            const ferrari = addFerrariModel(THREE, vehicleModel, visual, materials, quality, brakeLights, true);
-            bodyMesh = ferrari.body;
-            wheels.push(...ferrari.wheels);
-            frontWheels.push(...ferrari.frontWheels);
+            const adapted = addVehicleModel(
+                THREE, vehicleModel, visual, materials, quality, brakeLights, true, vehicleModelConfig,
+            );
+            bodyMesh = adapted.body;
+            wheels.push(...adapted.wheels);
+            frontWheels.push(...adapted.frontWheels);
             vinylUvScale = [1, 1];
         } else {
             const roadCar = buildRoadCar(THREE, visual, type, materials, brakeLights);
@@ -338,10 +308,11 @@ export function createPlayerCar({
             hasCustomPrimaryColor = false;
             applyCustomization();
         },
-        setModel(template) {
+        setModel(template, modelConfig = null) {
             assertAlive();
-            if (vehicleModel === template) return;
+            if (vehicleModel === template && vehicleModelConfig === modelConfig) return;
             vehicleModel = template;
+            vehicleModelConfig = modelConfig;
             build();
         },
         showDamage(strong, contact) {
@@ -430,6 +401,7 @@ export function createRivalCar({
     let materials;
     let materialVariants = new Map();
     let vinylUvScale = [0.25, 0.25];
+    let vehicleModelConfig = null;
     let customization = mergeVehicleCustomization(createDefaultVehicleCustomization(color), initialCustomization);
     let destroyed = false;
     function assertAlive() {
@@ -465,8 +437,10 @@ export function createRivalCar({
         });
         visualResources.track(materials.details);
         if (vehicleModel) {
-            const ferrari = addFerrariModel(THREE, vehicleModel, visual, materials, quality, group.userData.brakes, false);
-            group.userData.wheels.push(...ferrari.wheels);
+            const adapted = addVehicleModel(
+                THREE, vehicleModel, visual, materials, quality, group.userData.brakes, false, vehicleModelConfig,
+            );
+            group.userData.wheels.push(...adapted.wheels);
             vinylUvScale = [1, 1];
         } else {
             const roadCar = buildRoadCar(THREE, visual, type, materials, group.userData.brakes);
@@ -501,7 +475,13 @@ export function createRivalCar({
         customization = createDefaultVehicleCustomization(color);
         applyCustomization();
     };
-    group.setModel = (template) => { assertAlive(); if (vehicleModel === template) return; vehicleModel = template; build(); };
+    group.setModel = (template, modelConfig = null) => {
+        assertAlive();
+        if (vehicleModel === template && vehicleModelConfig === modelConfig) return;
+        vehicleModel = template;
+        vehicleModelConfig = modelConfig;
+        build();
+    };
     group.setType = (next) => { assertAlive(); if (type === next) return; getVehicleDefinition(next); type = next; build(); };
     group.setQuality = (next) => { assertAlive(); if (quality === next) return; quality = next; build(); };
     Object.defineProperty(group, "vehicleId", { get() { assertAlive(); return type; } });

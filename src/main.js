@@ -4,11 +4,11 @@ import { TRACKS, getTrackDefinition } from "./data/tracksCatalog.js";
 import { getInitialQuality, QualityManager } from "./config/quality.js";
 import { InputManager } from "./core/input.js";
 import { FollowCamera } from "./core/camera.js";
-import { getNextVehicleId, getVehicleDefinition } from "./data/vehicleCatalog.js";
+import { getNextVehicleId, getVehicleDefinition, getVehicleDefinitions } from "./data/vehicleCatalog.js";
 import { createTrack } from "./world/track.js";
 import { installRoadLighting, brakeGlow, disposeSharedCarResources } from "./entities/car.js";
 import { createPlayerVehicle, createRivalVehicle } from "./entities/vehicleFactory.js";
-import { loadFerrariVehicleAsset } from "./entities/ferrariVehicleAsset.js";
+import { VehicleAssetCache } from "./entities/vehicleAssetCache.js";
 import { VehiclePhysics } from "./physics/vehiclePhysics.js";
 import { ParticlePool } from "./fx/particles.js";
 import { CrashSequence } from "./fx/crashSequence.js";
@@ -20,11 +20,27 @@ import { allRivalsFinished, getRaceGapText, getRaceStandings, getStartingGridSlo
 const $ = (id) => document.getElementById(id);
 const applicationResources = new ResourceScope();
 const assetBaseUrl = new URL(import.meta.env.BASE_URL, document.baseURI);
-const ferrariModelPath = getVehicleDefinition("sport").modelPath;
-const ferrariAssetPromise = loadFerrariVehicleAsset({
-    modelUrl: new URL(ferrariModelPath, assetBaseUrl).href,
-    decoderPath: new URL("draco/", assetBaseUrl).href,
-});
+const fallbackVehicleModelPath = "models/ferrari.glb";
+const dracoDecoderPath = new URL("draco/", assetBaseUrl).href;
+const vehicleAssetCache = new VehicleAssetCache({ decoderPath: dracoDecoderPath });
+const vehicleAssetPromises = new Map();
+for (const definition of getVehicleDefinitions()) {
+    const modelPath = definition.modelPath || fallbackVehicleModelPath;
+    const modelUrl = new URL(modelPath, assetBaseUrl).href;
+    vehicleAssetPromises.set(definition.id, vehicleAssetCache.acquire(modelPath, modelUrl)
+        .then((asset) => ({ asset, modelConfig: definition.modelPath ? definition.modelConfig : null }))
+        .catch(async (error) => {
+            if (definition.modelPath && modelPath !== fallbackVehicleModelPath) {
+                console.warn(`Failed to load ${definition.name}; using the Ferrari fallback.`, error);
+                const fallbackAsset = await vehicleAssetCache.acquire(
+                    fallbackVehicleModelPath,
+                    new URL(fallbackVehicleModelPath, assetBaseUrl).href,
+                );
+                return { asset: fallbackAsset, modelConfig: null };
+            }
+            throw error;
+        }));
+}
 for (const circuit of TRACKS) {
     $("trackSelect").add(new Option(`${circuit.name} · ${circuit.label}`, circuit.id));
 }
@@ -59,21 +75,23 @@ const rivals = rivalColors.map((color, i) => {
         t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset,
     };
 });
-ferrariAssetPromise.then((asset) => {
+Promise.all(vehicleAssetPromises.values()).then((loadedAssets) => {
     if (appDisposed) {
-        const lateResources = new ResourceScope();
-        lateResources.track(asset.scene);
-        lateResources.dispose();
         return;
     }
-    applicationResources.track(asset.scene);
-    player.setModel(asset.model);
-    for (const rival of rivals) rival.mesh.setModel(asset.model);
+    const loadedById = new Map(
+        [...vehicleAssetPromises.keys()].map((id, index) => [id, loadedAssets[index]]),
+    );
+    player.setModel(loadedById.get(player.vehicleId).asset.model, loadedById.get(player.vehicleId).modelConfig);
+    for (const rival of rivals) {
+        const loaded = loadedById.get(rival.mesh.vehicleId);
+        rival.mesh.setModel(loaded.asset.model, loaded.modelConfig);
+    }
     $("assetLoading").hidden = true;
 }).catch((error) => {
-    $("assetLoading").textContent = `No se pudo preparar el modelo local. ${error.message}`;
+    $("assetLoading").textContent = `No se pudo preparar el modelo local de respaldo. ${error.message}`;
     $("assetLoading").classList.add("error");
-    console.error("Failed to load the bundled Ferrari vehicle model.", error);
+    console.error("Failed to load the bundled fallback vehicle model.", error);
 });
 installRoadLighting(THREE,player.root,1);
 for (const rival of rivals) installRoadLighting(THREE,rival.mesh,-1);
@@ -318,9 +336,15 @@ hud.bind("resetCustomization", "click", () => {
     hud.showToast("Personalización restaurada.");
 });
 hud.bind("carSelect", "change", (event) => {
-    player.setType(event.target.value);
-    hud.setGarageInfo(getVehicleDefinition(event.target.value).description);
+    const vehicleId = event.target.value;
+    player.setType(vehicleId);
+    hud.setGarageInfo(getVehicleDefinition(vehicleId).description);
     syncVehicleCustomizationControls();
+    vehicleAssetPromises.get(vehicleId)?.then(({ asset, modelConfig }) => {
+        if (!appDisposed) player.setModel(asset.model, modelConfig);
+    }).catch((error) => {
+        console.error(`Failed to apply the visual model for "${vehicleId}".`, error);
+    });
 });
 hud.bind("prevCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value, -1); $("carSelect").dispatchEvent(new Event("change")); });
 hud.bind("nextCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value); $("carSelect").dispatchEvent(new Event("change")); });
@@ -430,6 +454,7 @@ function disposeGame() {
     particles.dispose();
     scene.environment = null;
     scene.clear();
+    vehicleAssetCache.dispose();
     applicationResources.dispose();
     disposeSharedCarResources();
     renderer.dispose();

@@ -40,8 +40,12 @@ test("catalog registers the six current IDs with unique IDs and unchanged stats"
         assert.deepEqual([CAR_SPECS[id].max, CAR_SPECS[id].acc, CAR_SPECS[id].grip], [max, acc, grip]);
         assert.equal(definition.color, expectedColors[id]);
         assert.equal(definition.physicsProfile, id === "rally" ? "rally" : id === "classic" ? "classic" : "default");
-        assert.equal(definition.modelPath, "models/ferrari.glb");
+        assert.equal(definition.modelPath, id === "sport" ? null : "models/ferrari.glb");
     }
+    assert.equal(getVehicleDefinition("sport").modelConfig.scale, 1);
+    assert.equal(getVehicleDefinition("sport").modelConfig.visualDimensions.length, 4.52);
+    assert.equal(getVehicleDefinition("sport").modelConfig.wheelMounts.length, 4);
+    assert.equal(getVehicleDefinition("sport").modelConfig.materialRoles.paint[0], "body");
     assert.deepEqual(getVehiclePhysicsProfile("default"), {
         mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38,
     });

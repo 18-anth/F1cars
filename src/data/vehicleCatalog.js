@@ -71,7 +71,29 @@ const definitions = [
         color: 0x05a9e8,
         modelType: "gltf",
         fallbackModelType: "procedural",
-        modelPath: "models/ferrari.glb",
+        modelPath: null,
+        modelConfig: {
+            scale: 1,
+            orientation: [0, 0, 0],
+            visualDimensions: { length: 4.52, width: 1.93, height: 1.21 },
+            wheelMounts: [
+                [-1.17, 0.46, -1.46],
+                [1.17, 0.46, -1.46],
+                [-1.17, 0.46, 1.46],
+                [1.17, 0.46, 1.46],
+            ],
+            materialRoles: {
+                paint: ["body"],
+                glass: ["glass"],
+                details: ["trim"],
+                tires: ["tire"],
+                wheels: [/^rim_/],
+                carbon: ["carbon_fibre_trim", "carbon fibre"],
+                lights: ["lights_red"],
+            },
+            supportsCustomization: true,
+            sharedResources: ["modelGeometry", "modelTextures"],
+        },
         materialProfile: "sport",
         physicsProfile: "default",
         performance: { max: 76, acc: 31, grip: 1.0 },
@@ -144,7 +166,7 @@ export function validateVehicleDefinitions(items) {
         if (definition.fallbackModelType !== undefined && !VALID_MODEL_TYPES.has(definition.fallbackModelType)) {
             throw new RangeError(`Vehicle "${definition.id}" has an unsupported fallback model type.`);
         }
-        if (definition.modelPath !== undefined) {
+        if (definition.modelPath !== undefined && definition.modelPath !== null) {
             if (typeof definition.modelPath !== "string"
                 || !definition.modelPath
                 || definition.modelPath.startsWith("/")
@@ -154,10 +176,11 @@ export function validateVehicleDefinitions(items) {
                 throw new TypeError(`Vehicle "${definition.id}" modelPath must be a safe relative asset path.`);
             }
         }
-        if (["gltf", "hybrid"].includes(definition.modelType) && !definition.modelPath) {
+        if (["gltf", "hybrid"].includes(definition.modelType) && definition.modelPath === undefined) {
             throw new TypeError(`Vehicle "${definition.id}" requires modelPath for ${definition.modelType} models.`);
         }
-        if (["gltf", "hybrid"].includes(definition.modelType) && !/\.(?:glb|gltf)$/i.test(definition.modelPath)) {
+        if (["gltf", "hybrid"].includes(definition.modelType) && definition.modelPath
+            && !/\.(?:glb|gltf)$/i.test(definition.modelPath)) {
             throw new TypeError(`Vehicle "${definition.id}" modelPath must reference a .glb or .gltf asset.`);
         }
         if (definition.color !== undefined
@@ -284,8 +307,12 @@ function validateModelConfig(config, vehicleId) {
     if (config.wheelMounts !== undefined) validateWheelPositions(config.wheelMounts, `Vehicle "${vehicleId}" wheelMounts`);
     if (config.materialRoles !== undefined
         && (!config.materialRoles || typeof config.materialRoles !== "object" || Array.isArray(config.materialRoles)
-            || Object.values(config.materialRoles).some((role) => typeof role !== "string" || !role))) {
-        throw new TypeError(`Vehicle "${vehicleId}" materialRoles must map names to role strings.`);
+            || Object.entries(config.materialRoles).some(([role, patterns]) => {
+                const values = Array.isArray(patterns) ? patterns : [patterns];
+                return !role || values.length === 0
+                    || values.some((pattern) => typeof pattern !== "string" && !(pattern instanceof RegExp));
+            }))) {
+        throw new TypeError(`Vehicle "${vehicleId}" materialRoles must map role names to material patterns.`);
     }
     if (config.supportsCustomization !== undefined && typeof config.supportsCustomization !== "boolean") {
         throw new TypeError(`Vehicle "${vehicleId}" supportsCustomization must be a boolean.`);
