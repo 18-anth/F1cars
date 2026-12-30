@@ -1,7 +1,7 @@
 import { VEHICLE_MATERIAL_PROFILES } from "../materials/vehicleMaterials.js";
 
 const VALID_CATEGORIES = new Set(["compact", "sports", "rally", "classic"]);
-const VALID_MODEL_TYPES = new Set(["procedural", "gltf", "hybrid"]);
+const VALID_MODEL_TYPES = new Set(["procedural", "gltf", "hybrid", "obj"]);
 
 export const VEHICLE_PHYSICS_PROFILES = deepFreeze({
     default: { mass: 1180, wheelBase: 2.7, drag: 0.0022, rolling: 0.018, brake: 38 },
@@ -130,6 +130,55 @@ const definitions = [
         customization: { supported: true, features: ["paint", "finish", "carbonFiber", "wheels", "vinyl"] },
         attribution: ferrariAttribution,
     },
+    {
+        id: "iso-grifo",
+        name: "Iso Grifo",
+        category: "classic",
+        description: "GT clásico · modelo OBJ local.",
+        color: 0x8795a1,
+        modelType: "obj",
+        modelPath: "models/CAR_iso_Grifo.obj",
+        modelConfig: {
+            scale: 0.005,
+            position: [-1.7866, 0.0944, 0.1583],
+            hiddenObjects: ["background"],
+            materialRoles: {
+                paint: ["car car1"],
+                wheels: [/^car wheel/],
+            },
+            supportsCustomization: true,
+        },
+        materialProfile: "classic",
+        physicsProfile: "classic",
+        performance: { max: 58, acc: 22, grip: 0.88 },
+        customization: { supported: true, features: ["paint", "finish", "carbonFiber", "wheels", "vinyl"] },
+    },
+    {
+        id: "low-poly",
+        name: "Low Poly Car",
+        category: "sports",
+        description: "Deportivo ligero · modelo OBJ local.",
+        color: 0x343a42,
+        modelType: "obj",
+        modelPath: "models/low_poly_car_obj/low poly car obj.obj",
+        modelConfig: {
+            scale: 0.52,
+            position: [0, 0.4458, 1.0986],
+            materialRoles: {
+                paint: ["NEGRO_CUERPO"],
+                glass: ["VIDRIO"],
+                carbon: ["NEGRO_NEGRO"],
+                tires: ["CAUCHO"],
+                wheels: ["ring_metal"],
+                details: ["GRIS_CLARO", "espejo"],
+            },
+            supportsCustomization: true,
+        },
+        materialProfile: "sport",
+        physicsProfile: "default",
+        performance: { max: 76, acc: 31, grip: 1.0 },
+        customization: { supported: true, features: ["paint", "finish", "carbonFiber", "wheels", "vinyl"] },
+    },
 ];
 
 export const VEHICLE_DEFINITIONS = deepFreeze(definitions);
@@ -179,9 +228,15 @@ export function validateVehicleDefinitions(items) {
         if (["gltf", "hybrid"].includes(definition.modelType) && definition.modelPath === undefined) {
             throw new TypeError(`Vehicle "${definition.id}" requires modelPath for ${definition.modelType} models.`);
         }
+        if (definition.modelType === "obj" && definition.modelPath === undefined) {
+            throw new TypeError(`Vehicle "${definition.id}" requires modelPath for obj models.`);
+        }
         if (["gltf", "hybrid"].includes(definition.modelType) && definition.modelPath
             && !/\.(?:glb|gltf)$/i.test(definition.modelPath)) {
             throw new TypeError(`Vehicle "${definition.id}" modelPath must reference a .glb or .gltf asset.`);
+        }
+        if (definition.modelType === "obj" && definition.modelPath && !/\.obj$/i.test(definition.modelPath)) {
+            throw new TypeError(`Vehicle "${definition.id}" modelPath must reference a .obj asset.`);
         }
         if (definition.color !== undefined
             && (!Number.isInteger(definition.color) || definition.color < 0 || definition.color > 0xffffff)) {
@@ -296,6 +351,10 @@ function validateModelConfig(config, vehicleId) {
         && (!Array.isArray(config.orientation) || config.orientation.length !== 3 || !config.orientation.every(Number.isFinite))) {
         throw new TypeError(`Vehicle "${vehicleId}" model orientation must be three finite angles.`);
     }
+    if (config.position !== undefined
+        && (!Array.isArray(config.position) || config.position.length !== 3 || !config.position.every(Number.isFinite))) {
+        throw new TypeError(`Vehicle "${vehicleId}" model position must be three finite coordinates.`);
+    }
     if (config.scale !== undefined) {
         const scale = typeof config.scale === "number" ? [config.scale] : config.scale;
         if (!Array.isArray(scale) || ![1, 3].includes(scale.length)
@@ -316,6 +375,10 @@ function validateModelConfig(config, vehicleId) {
     }
     if (config.supportsCustomization !== undefined && typeof config.supportsCustomization !== "boolean") {
         throw new TypeError(`Vehicle "${vehicleId}" supportsCustomization must be a boolean.`);
+    }
+    if (config.hiddenObjects !== undefined
+        && (!Array.isArray(config.hiddenObjects) || config.hiddenObjects.some((name) => typeof name !== "string" || !name))) {
+        throw new TypeError(`Vehicle "${vehicleId}" hiddenObjects must be an array of names.`);
     }
     if (config.sharedResources !== undefined
         && (!Array.isArray(config.sharedResources) || config.sharedResources.some((resource) => typeof resource !== "string" || !resource))) {

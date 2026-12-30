@@ -25,6 +25,8 @@ const expectedStats = {
     sport: [76, 31, 1],
     rally: [65, 26, 1.28],
     classic: [58, 22, 0.88],
+    "iso-grifo": [58, 22, 0.88],
+    "low-poly": [76, 31, 1],
 };
 const expectedColors = {
     corolla: 0x219780,
@@ -33,15 +35,17 @@ const expectedColors = {
     sport: 0x05a9e8,
     rally: 0xff8b19,
     classic: 0xd83c35,
+    "iso-grifo": 0x8795a1,
+    "low-poly": 0x343a42,
 };
 
-test("catalog registers the six current IDs with unique IDs and unchanged stats", () => {
+test("catalog registers current IDs with unique IDs and unchanged stats", () => {
     const definitions = getVehicleDefinitions();
     assert.deepEqual(
         definitions.map(({ id }) => id),
         Object.keys(expectedStats),
     );
-    assert.equal(new Set(definitions.map(({ id }) => id)).size, 6);
+    assert.equal(new Set(definitions.map(({ id }) => id)).size, definitions.length);
     for (const [id, [max, acc, grip]] of Object.entries(expectedStats)) {
         const definition = getVehicleDefinition(id);
         assert.deepEqual(
@@ -59,12 +63,17 @@ test("catalog registers the six current IDs with unique IDs and unchanged stats"
         assert.equal(definition.color, expectedColors[id]);
         assert.equal(
             definition.physicsProfile,
-            id === "rally" ? "rally" : id === "classic" ? "classic" : "default",
+            id === "rally" ? "rally" : ["classic", "iso-grifo"].includes(id) ? "classic" : "default",
         );
-        assert.equal(
-            definition.modelPath,
-            id === "sport" ? null : "models/ferrari.glb",
-        );
+        const modelPaths = {
+            sport: null,
+            "iso-grifo": "models/CAR_iso_Grifo.obj",
+            "low-poly": "models/low_poly_car_obj/low poly car obj.obj",
+        };
+        const expectedModelPath = Object.prototype.hasOwnProperty.call(modelPaths, id)
+            ? modelPaths[id]
+            : "models/ferrari.glb";
+        assert.equal(definition.modelPath, expectedModelPath);
     }
     assert.equal(getVehicleDefinition("sport").modelConfig.scale, 1);
     assert.equal(
@@ -151,6 +160,10 @@ test("definition validation rejects duplicate IDs, invalid values, and incompati
         /must reference a .glb or .gltf/,
     );
     assert.throws(
+        () => validateVehicleDefinitions([{ ...valid, modelType: "obj", modelPath: "models/car.glb" }]),
+        /must reference a .obj/,
+    );
+    assert.throws(
         () =>
             validateVehicleDefinitions([
                 {
@@ -191,7 +204,8 @@ test("catalog lookup and garage selection preserve the existing cycle", () => {
     assert.throws(() => getVehicleDefinition("not-a-car"), /Unknown vehicle ID/);
     assert.equal(getNextVehicleId("sport", -1), "supra");
     assert.equal(getNextVehicleId("sport", 1), "rally");
-    assert.equal(getNextVehicleId("classic", 1), "corolla");
+    assert.equal(getNextVehicleId("classic", 1), "iso-grifo");
+    assert.equal(getNextVehicleId("low-poly", 1), "corolla");
     assert.throws(() => getNextVehicleId("not-a-car"), /Unknown vehicle ID/);
 });
 

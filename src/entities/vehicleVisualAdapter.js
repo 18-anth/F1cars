@@ -72,26 +72,34 @@ export function adaptVehicleVisual({
     });
 
     let body = null;
+    const hiddenObjects = new Set(modelConfig?.hiddenObjects || []);
+    const replacements = {
+        paint: materials.paint,
+        glass,
+        details: materials.details,
+        tires: materials.rubber,
+        wheels: materials.alloy,
+        carbon: materials.carbon,
+        lights: brakeLight,
+    };
     model.traverse((object) => {
+        if (hiddenObjects.has(object.name)) {
+            object.visible = false;
+            return;
+        }
         if (!object.isMesh) return;
         object.castShadow = true;
         object.receiveShadow = true;
-        const role = resolveRole(object, roles);
-        if (role === "paint") {
-            object.material = materials.paint;
-            body = body || object;
-        } else if (role === "glass") {
-            object.material = glass;
-        } else if (role === "details") {
-            object.material = materials.details;
-        } else if (role === "tires") {
-            object.material = materials.rubber;
-        } else if (role === "wheels") {
-            object.material = materials.alloy;
-        } else if (role === "carbon") {
-            object.material = materials.carbon;
-        } else if (role === "lights") {
-            object.material = brakeLight;
+        const objectRole = resolveRole(object, roles);
+        const sourceMaterials = Array.isArray(object.material) ? object.material : [object.material];
+        const mappedMaterials = sourceMaterials.map((sourceMaterial) => {
+            const role = objectRole || resolveRole({ name: sourceMaterial?.name || "" }, roles);
+            const replacement = replacements[role];
+            if (role === "paint" && replacement) body = body || object;
+            return replacement || sourceMaterial;
+        });
+        if (mappedMaterials.some((material, index) => material !== sourceMaterials[index])) {
+            object.material = Array.isArray(object.material) ? mappedMaterials : mappedMaterials[0];
         }
     });
 
@@ -102,6 +110,8 @@ export function adaptVehicleVisual({
     }
     const orientation = modelConfig?.orientation;
     if (orientation) model.rotation.set(...orientation);
+    const position = modelConfig?.position;
+    if (position) model.position.set(...position);
     const wheelMounts = modelConfig?.wheelMounts;
     const wheels = resolveWheels(model, modelConfig);
     if (wheelMounts) {

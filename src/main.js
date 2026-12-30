@@ -4,7 +4,7 @@ import { TRACKS, getTrackDefinition } from "./data/tracksCatalog.js";
 import { getInitialQuality, QualityManager } from "./config/quality.js";
 import { InputManager } from "./core/input.js";
 import { FollowCamera } from "./core/camera.js";
-import { getNextVehicleId, getVehicleDefinition, getVehicleDefinitions } from "./data/vehicleCatalog.js";
+import { getNextVehicleId, getVehicleDefinition } from "./data/vehicleCatalog.js";
 import { createTrack } from "./world/track.js";
 import { installRoadLighting, brakeGlow, disposeSharedCarResources } from "./entities/car.js";
 import { createPlayerVehicle, createRivalVehicle } from "./entities/vehicleFactory.js";
@@ -53,11 +53,15 @@ async function acquireVehicleModelRequest(definition) {
         release: () => handle.release(),
     };
 }
+const rivalVehicleIds = ["supra", "gtr", "corolla", "supra"];
+const initialVehicleIds = [...new Set(["sport", ...rivalVehicleIds])];
 const vehiclePreloads = new Map();
-for (const definition of getVehicleDefinitions()) {
+for (const id of initialVehicleIds) {
+    const definition = getVehicleDefinition(id);
     const modelPath = definition.modelPath || fallbackVehicleModelPath;
+    if (vehiclePreloads.has(modelPath)) continue;
     const modelUrl = new URL(modelPath, assetBaseUrl).href;
-    vehiclePreloads.set(definition.id, vehicleAssetCache.preload(modelPath, modelUrl));
+    vehiclePreloads.set(modelPath, vehicleAssetCache.preload(modelPath, modelUrl));
 }
 for (const circuit of TRACKS) {
     $("trackSelect").add(new Option(`${circuit.name} · ${circuit.label}`, circuit.id));
@@ -178,7 +182,6 @@ const garagePreviewModelRequests = createVehicleModelRequestController({
     },
 });
 const rivalColors = [0xe63d37, 0xffc928, 0x9c70e8, 0xeeeeee];
-const rivalVehicleIds = ["supra", "gtr", "corolla", "supra"];
 const rivals = rivalColors.map((color, i) => {
     const slot = getStartingGridSlot(i, track.length);
     return {
@@ -199,27 +202,44 @@ Promise.allSettled(vehiclePreloadResults).then(async (results) => {
         for (const preload of vehiclePreloads.values()) preload.release();
         throw rejected.reason;
     }
-    const loadedById = new Map();
-    for (const [id, definition] of getVehicleDefinitions().map((definition) => [definition.id, definition])) {
-        loadedById.set(id, await acquireVehicleAsset(definition));
-    }
-    const playerLoad = loadedById.get(player.vehicleId);
-    playerAssetHandle = playerLoad.handle;
-    player.setTypeAndModel(player.vehicleId, playerLoad.handle.asset.model, playerLoad.modelConfig);
-    const previewLoad = await acquireVehicleAsset(getVehicleDefinition(player.vehicleId));
-    garagePreviewAssetHandle = previewLoad.handle;
-    garagePreviewVehicle.setType(player.vehicleId);
-    garagePreviewVehicle.setModel(previewLoad.handle.asset.model, previewLoad.modelConfig);
-    garagePreviewVehicle.setCustomization(player.customization);
-    const activeHandles = new Set([playerLoad.handle]);
-    for (const rival of rivals) {
-        const loaded = loadedById.get(rival.mesh.vehicleId);
-        rival.mesh.setModel(loaded.handle.asset.model, loaded.modelConfig);
-        rival.assetHandle = loaded.handle;
-        activeHandles.add(loaded.handle);
-    }
-    for (const loaded of loadedById.values()) {
-        if (!activeHandles.has(loaded.handle)) loaded.handle.release();
+    const startupHandles = [];
+    try {
+        const startupPlayerId = requestedPlayerVehicleId;
+        const playerLoad = await acquireVehicleAsset(getVehicleDefinition(startupPlayerId));
+        if (requestedPlayerVehicleId === startupPlayerId) {
+            startupHandles.push(playerLoad.handle);
+            playerAssetHandle = playerLoad.handle;
+            player.setTypeAndModel(startupPlayerId, playerLoad.handle.asset.model, playerLoad.modelConfig);
+        } else {
+            playerLoad.handle.release();
+        }
+
+        for (const rival of rivals) {
+            const loaded = await acquireVehicleAsset(getVehicleDefinition(rival.mesh.vehicleId));
+            startupHandles.push(loaded.handle);
+            rival.mesh.setModel(loaded.handle.asset.model, loaded.modelConfig);
+            rival.assetHandle = loaded.handle;
+        }
+
+        const previewVehicleId = requestedPlayerVehicleId;
+        const previewLoad = await acquireVehicleAsset(getVehicleDefinition(previewVehicleId));
+        if (requestedPlayerVehicleId === previewVehicleId) {
+            startupHandles.push(previewLoad.handle);
+            garagePreviewAssetHandle = previewLoad.handle;
+            garagePreviewVehicle.setType(previewVehicleId);
+            garagePreviewVehicle.setModel(previewLoad.handle.asset.model, previewLoad.modelConfig);
+            garagePreviewVehicle.setCustomization(player.customization);
+        } else {
+            previewLoad.handle.release();
+        }
+    } catch (error) {
+        for (const handle of startupHandles) handle.release();
+        if (startupHandles.includes(playerAssetHandle)) playerAssetHandle = null;
+        if (startupHandles.includes(garagePreviewAssetHandle)) garagePreviewAssetHandle = null;
+        for (const rival of rivals) {
+            if (startupHandles.includes(rival.assetHandle)) rival.assetHandle = null;
+        }
+        throw error;
     }
     for (const preload of vehiclePreloads.values()) preload.release();
     $("assetLoading").hidden = true;
@@ -467,6 +487,8 @@ function updateGarageConfigurationReadouts() {
         corolla: "COMPACTO · ESTABLE",
         gtr: "DEPORTIVO · ALTO RENDIMIENTO",
         supra: "DEPORTIVO · GT",
+        "iso-grifo": "CLÁSICO · GT",
+        "low-poly": "DEPORTIVO · LIGERO",
     };
     $("garageVehicleName").textContent = selectedVehicleName.replace(/^[·\s]+/, "");
     $("garageVehicleCategory").textContent = categories[vehicle.value] || "CONFIGURACIÓN DE CARRERA";
