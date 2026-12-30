@@ -490,9 +490,14 @@ function updateGarageConfigurationReadouts() {
         "iso-grifo": "CLÁSICO · GT",
         "low-poly": "DEPORTIVO · LIGERO",
     };
+    const modelNames = {
+        "iso-grifo": "ISO GRIFO",
+        "low-poly": "LOW POLY CAR",
+    };
     $("garageVehicleName").textContent = selectedVehicleName.replace(/^[·\s]+/, "");
     $("garageVehicleCategory").textContent = categories[vehicle.value] || "CONFIGURACIÓN DE CARRERA";
     $("garageVehicleId").textContent = vehicle.value.toUpperCase();
+    $("garageVehicleModel").textContent = modelNames[vehicle.value] || "FERRARI 458";
     $("garagePrimarySwatch").style.backgroundColor = $("primaryColor").value;
     $("garageSecondarySwatch").style.backgroundColor = $("secondaryColor").value;
     $("garageWheelSwatch").style.backgroundColor = $("wheelColor").value;
