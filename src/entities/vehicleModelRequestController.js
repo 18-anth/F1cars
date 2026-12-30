@@ -21,8 +21,16 @@ export function createVehicleModelRequestController({
 
         try {
             const loaded = await loadPromise;
-            if (!isCurrent(requestGeneration, vehicleId)) return false;
-            applyModel(loaded.asset.model, loaded.modelConfig);
+            if (!isCurrent(requestGeneration, vehicleId)) {
+                loaded.release();
+                return false;
+            }
+            try {
+                applyModel(loaded.asset.model, loaded.modelConfig, loaded);
+            } catch (error) {
+                loaded.release();
+                throw error;
+            }
             return true;
         } catch (error) {
             if (!isCurrent(requestGeneration, vehicleId)) return false;

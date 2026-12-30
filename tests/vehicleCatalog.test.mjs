@@ -321,16 +321,16 @@ test("asset cache deduplicates loads and retains resources until the final owner
         },
     });
 
-    const [first, second] = await Promise.all([
+    const [firstHandle, secondHandle] = await Promise.all([
         cache.acquire("models/shared.glb", "/models/shared.glb"),
         cache.acquire("models/shared.glb", "/models/shared.glb"),
     ]);
     assert.equal(loads, 1);
-    assert.equal(first, second);
+    assert.equal(firstHandle.asset, secondHandle.asset);
     assert.equal(disposals, 0);
-    cache.release("models/shared.glb");
+    firstHandle.release();
     assert.equal(disposals, 0);
-    cache.release("models/shared.glb");
+    secondHandle.release();
     assert.equal(disposals, 1);
     cache.dispose();
 });

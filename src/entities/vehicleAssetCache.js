@@ -19,31 +19,57 @@ export class VehicleAssetCache {
         let entry = this.entries.get(modelPath);
         if (!entry) {
             entry = {
-                promise: null,
-                owners: 0,
                 asset: null,
+                closed: false,
+                handles: new Set(),
+                promise: null,
                 resources: new ResourceScope(),
             };
             entry.promise = this.loadAsset({
                 modelUrl: modelUrl || modelPath,
                 decoderPath: this.decoderPath,
             }).then((asset) => {
+                if (entry.closed || this.disposed) {
+                    const resources = new ResourceScope();
+                    resources.track(asset.scene);
+                    resources.dispose();
+                    throw new Error("Vehicle asset load completed after its cache entry was closed.");
+                }
                 entry.asset = asset;
                 entry.resources.track(asset.scene);
                 return asset;
             }).catch((error) => {
-                this.entries.delete(modelPath);
+                if (this.entries.get(modelPath) === entry) this.entries.delete(modelPath);
+                entry.closed = true;
                 entry.resources.dispose();
                 throw error;
             });
             this.entries.set(modelPath, entry);
         }
 
-        entry.owners++;
+        let released = false;
+        const handle = {
+            asset: null,
+            modelPath,
+            release: () => {
+                if (released) return;
+                released = true;
+                if (!entry.handles.delete(handle)) return;
+                if (entry.handles.size === 0) {
+                    entry.closed = true;
+                    entry.resources.dispose();
+                    if (this.entries.get(modelPath) === entry) this.entries.delete(modelPath);
+                }
+            },
+        };
+        entry.handles.add(handle);
+
         try {
-            return await entry.promise;
+            handle.asset = await entry.promise;
+            if (released) throw new Error("Vehicle asset handle was released while loading.");
+            return handle;
         } catch (error) {
-            entry.owners = Math.max(0, entry.owners - 1);
+            handle.release();
             throw error;
         }
     }
@@ -56,18 +82,18 @@ export class VehicleAssetCache {
 
     release(modelPath) {
         const entry = this.entries.get(modelPath);
-        if (!entry) return;
-        entry.owners = Math.max(0, entry.owners - 1);
-        if (entry.owners === 0) {
-            entry.resources.dispose();
-            this.entries.delete(modelPath);
-        }
+        const handle = entry?.handles.values().next().value;
+        handle?.release();
     }
 
     dispose() {
         if (this.disposed) return;
         this.disposed = true;
-        for (const entry of this.entries.values()) entry.resources.dispose();
+        for (const entry of this.entries.values()) {
+            entry.closed = true;
+            entry.resources.dispose();
+            for (const handle of entry.handles) handle.asset = null;
+        }
         this.entries.clear();
     }
 }

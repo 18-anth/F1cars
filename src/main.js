@@ -24,23 +24,27 @@ const assetBaseUrl = new URL(import.meta.env.BASE_URL, document.baseURI);
 const fallbackVehicleModelPath = "models/ferrari.glb";
 const dracoDecoderPath = new URL("draco/", assetBaseUrl).href;
 const vehicleAssetCache = new VehicleAssetCache({ decoderPath: dracoDecoderPath });
-const vehicleAssetPromises = new Map();
-for (const definition of getVehicleDefinitions()) {
+async function acquireVehicleAsset(definition) {
     const modelPath = definition.modelPath || fallbackVehicleModelPath;
     const modelUrl = new URL(modelPath, assetBaseUrl).href;
-    vehicleAssetPromises.set(definition.id, vehicleAssetCache.acquire(modelPath, modelUrl)
-        .then((asset) => ({ asset, modelConfig: definition.modelPath ? definition.modelConfig : null }))
-        .catch(async (error) => {
-            if (definition.modelPath && modelPath !== fallbackVehicleModelPath) {
-                console.warn(`Failed to load ${definition.name}; using the Ferrari fallback.`, error);
-                const fallbackAsset = await vehicleAssetCache.acquire(
-                    fallbackVehicleModelPath,
-                    new URL(fallbackVehicleModelPath, assetBaseUrl).href,
-                );
-                return { asset: fallbackAsset, modelConfig: null };
-            }
-            throw error;
-        }));
+    try {
+        const handle = await vehicleAssetCache.acquire(modelPath, modelUrl);
+        return { handle, modelConfig: definition.modelPath ? definition.modelConfig : null };
+    } catch (error) {
+        if (definition.modelPath && modelPath !== fallbackVehicleModelPath) {
+            console.warn(`Failed to load ${definition.name}; using the Ferrari fallback.`, error);
+            const handle = await vehicleAssetCache.acquire(
+                fallbackVehicleModelPath,
+                new URL(fallbackVehicleModelPath, assetBaseUrl).href,
+            );
+            return { handle, modelConfig: null };
+        }
+        throw error;
+    }
+}
+const vehicleAssetPromises = new Map();
+for (const definition of getVehicleDefinitions()) {
+    vehicleAssetPromises.set(definition.id, acquireVehicleAsset(definition));
 }
 for (const circuit of TRACKS) {
     $("trackSelect").add(new Option(`${circuit.name} · ${circuit.label}`, circuit.id));
@@ -66,9 +70,15 @@ applicationResources.track(skyDome);
 const vehicleLayer = new THREE.Group(); scene.add(vehicleLayer); let track = createTrack({ THREE, renderer, scene, definition: getTrackDefinition(savedTrack) });
 let appDisposed = false;
 const player = createPlayerVehicle({ THREE, world: vehicleLayer, vehicleId: "sport", quality: initialQuality.level });
+let playerAssetHandle = null;
 const playerModelRequests = createVehicleModelRequestController({
     getVehicleId: () => player.vehicleId,
-    applyModel: (model, modelConfig) => player.setModel(model, modelConfig),
+    applyModel: (model, modelConfig, handle) => {
+        const previousHandle = playerAssetHandle;
+        player.setModel(model, modelConfig);
+        playerAssetHandle = handle;
+        previousHandle?.release();
+    },
     isAlive: () => !appDisposed,
     onError: (error, vehicleId) => {
         console.error(`Failed to apply the visual model for "${vehicleId}".`, error);
@@ -93,10 +103,18 @@ Promise.all(vehicleAssetPromises.values()).then((loadedAssets) => {
     const loadedById = new Map(
         [...vehicleAssetPromises.keys()].map((id, index) => [id, loadedAssets[index]]),
     );
-    player.setModel(loadedById.get(player.vehicleId).asset.model, loadedById.get(player.vehicleId).modelConfig);
+    const playerLoad = loadedById.get(player.vehicleId);
+    playerAssetHandle = playerLoad.handle;
+    player.setModel(playerLoad.handle.asset.model, playerLoad.modelConfig);
+    const activeHandles = new Set([playerLoad.handle]);
     for (const rival of rivals) {
         const loaded = loadedById.get(rival.mesh.vehicleId);
-        rival.mesh.setModel(loaded.asset.model, loaded.modelConfig);
+        rival.mesh.setModel(loaded.handle.asset.model, loaded.modelConfig);
+        rival.assetHandle = loaded.handle;
+        activeHandles.add(loaded.handle);
+    }
+    for (const loaded of loadedById.values()) {
+        if (!activeHandles.has(loaded.handle)) loaded.handle.release();
     }
     $("assetLoading").hidden = true;
 }).catch((error) => {
@@ -351,7 +369,7 @@ hud.bind("carSelect", "change", (event) => {
     player.setType(vehicleId);
     hud.setGarageInfo(getVehicleDefinition(vehicleId).description);
     syncVehicleCustomizationControls();
-    playerModelRequests.request(vehicleId, vehicleAssetPromises.get(vehicleId));
+    playerModelRequests.request(vehicleId, acquireVehicleAsset(getVehicleDefinition(vehicleId)));
 });
 hud.bind("prevCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value, -1); $("carSelect").dispatchEvent(new Event("change")); });
 hud.bind("nextCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value); $("carSelect").dispatchEvent(new Event("change")); });
@@ -458,7 +476,13 @@ function disposeGame() {
     followCamera.setCollisionRoot(null);
     track.dispose();
     player.dispose();
-    for (const rival of rivals) rival.mesh.dispose();
+    playerAssetHandle?.release();
+    playerAssetHandle = null;
+    for (const rival of rivals) {
+        rival.mesh.dispose();
+        rival.assetHandle?.release();
+        rival.assetHandle = null;
+    }
     particles.dispose();
     scene.environment = null;
     scene.clear();
