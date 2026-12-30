@@ -954,26 +954,68 @@ select {
         padding: 20px;
     }
 
+    .results-header {
+        padding-bottom: 14px;
+    }
+
+    .results-kicker {
+        margin: 14px 0 6px;
+    }
+
+    .results-message {
+        margin-top: 6px;
+    }
+
     .results-main {
         grid-template-columns: minmax(0, 1fr);
-        gap: 18px;
-        padding: 18px 0;
+        gap: 12px;
+        padding: 14px 0;
     }
 
     .results-position {
-        min-height: 185px;
+        min-height: 150px;
         align-items: center;
+        padding: 12px;
         text-align: center;
     }
 
     .results-rank {
         font-size: clamp(76px, 22vw, 116px);
     }
+
+    .classification-list {
+        gap: 5px;
+    }
+
+    .classification-row {
+        min-height: 36px;
+    }
+
+    .results-stats {
+        padding: 12px 0 14px;
+    }
+
+    .result-stat {
+        min-height: 62px;
+    }
+
+    #raceOver .primary,
+    #raceOver .secondary {
+        min-height: 46px;
+    }
 }
 
 @media(max-width:420px) {
     #raceOver .results-card {
-        padding: 17px;
+        padding: 14px;
+    }
+
+    .results-position {
+        min-height: 138px;
+    }
+
+    .results-rank {
+        font-size: clamp(70px, 18vw, 86px);
     }
 
     .results-stats {
