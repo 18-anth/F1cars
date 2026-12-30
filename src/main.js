@@ -96,10 +96,21 @@ const rivals = rivalColors.map((color, i) => {
         t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset,
     };
 });
-Promise.all(vehicleAssetPromises.values()).then((loadedAssets) => {
+Promise.allSettled(vehicleAssetPromises.values()).then((results) => {
     if (appDisposed) {
+        for (const result of results) {
+            if (result.status === "fulfilled") result.value.handle.release();
+        }
         return;
     }
+    const rejected = results.find((result) => result.status === "rejected");
+    if (rejected) {
+        for (const result of results) {
+            if (result.status === "fulfilled") result.value.handle.release();
+        }
+        throw rejected.reason;
+    }
+    const loadedAssets = results.map((result) => result.value);
     const loadedById = new Map(
         [...vehicleAssetPromises.keys()].map((id, index) => [id, loadedAssets[index]]),
     );
