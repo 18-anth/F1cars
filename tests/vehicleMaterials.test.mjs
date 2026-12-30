@@ -272,19 +272,19 @@ test("vehicle texture maps scale by quality without duplicating shared cache ent
 
 function fakeCanvasContext() {
     return {
-        clearRect() {},
-        fillRect() {},
-        beginPath() {},
-        moveTo() {},
-        lineTo() {},
-        closePath() {},
-        fill() {},
-        strokeText() {},
-        fillText() {},
-        save() {},
-        restore() {},
-        translate() {},
-        scale() {},
+        clearRect() { },
+        fillRect() { },
+        beginPath() { },
+        moveTo() { },
+        lineTo() { },
+        closePath() { },
+        fill() { },
+        strokeText() { },
+        fillText() { },
+        save() { },
+        restore() { },
+        translate() { },
+        scale() { },
     };
 }
 
