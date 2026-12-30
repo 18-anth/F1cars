@@ -25,15 +25,16 @@ test("only a forward crossing of the finish line advances a lap", () => {
 
 test("standings compare lap and track progress and report the gap to the car ahead", () => {
     const standings = getRaceStandings(
-        { lap: 2, t: 0.1 },
+        { lap: 2, t: 0.1, vehicleId: "sport" },
         [
-            { lap: 2, t: 0.5 },
-            { lap: 1, t: 0.6 },
+            { lap: 2, t: 0.5, vehicleId: "gtr" },
+            { lap: 1, t: 0.6, vehicleId: "corolla" },
             { lap: 5, t: 0.9, disposed: true },
         ],
     );
 
     assert.deepEqual(standings.map((racer) => racer.isPlayer), [false, true, false]);
+    assert.deepEqual(standings.map((racer) => racer.vehicleId), ["gtr", "sport", "corolla"]);
     assert.equal(getRaceGapText(standings), "A 0.4 vueltas del P1");
 });
 

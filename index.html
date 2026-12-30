@@ -610,30 +610,57 @@
     <!-- ==========================================
          14. FINAL DE CARRERA
     =========================================== -->
-    <div id="raceOver">
+    <div id="raceOver" role="dialog" aria-modal="true" aria-labelledby="raceResultTitle">
+        <section class="card results-card">
+            <header class="results-header">
+                <div class="results-brand"><span class="results-mark" aria-hidden="true">LK</span> LOS KUKIS RACING</div>
+                <p class="results-kicker">CARRERA FINALIZADA <span></span></p>
+                <h2 id="raceResultTitle">¡BUEN TRABAJO!</h2>
+                <p id="raceResultMessage" class="results-message"></p>
+            </header>
 
-        <div class="card">
+            <div class="results-main">
+                <section class="results-position" aria-label="Resultado final">
+                    <p class="results-overline">RESULTADO FINAL</p>
+                    <strong id="raceResultPosition" class="results-rank">P2</strong>
+                    <strong id="raceResultPlace" class="results-place">2.º LUGAR</strong>
+                    <span class="results-pilots">DE <strong id="raceResultPilots" data-count-up="0">5</strong> PILOTOS</span>
+                </section>
 
-            <h2 id="raceResultTitle">
-                CARRERA TERMINADA
-            </h2>
-
-            <p id="raceResultMessage" class="sub"></p>
-
-            <button class="primary" id="retry">
-                VOLVER A CORRER
-            </button>
-
-            <div class="row">
-
-                <button class="secondary" id="backToGarage">
-                    VOLVER AL GARAJE
-                </button>
-
+                <section class="results-classification" aria-labelledby="raceClassificationTitle">
+                    <div class="classification-heading">
+                        <h3 id="raceClassificationTitle">CLASIFICACIÓN</h3>
+                        <span>FINAL</span>
+                    </div>
+                    <ol id="raceStandings" class="classification-list"></ol>
+                </section>
             </div>
 
-        </div>
+            <section class="results-stats" aria-label="Estadísticas de carrera">
+                <div class="result-stat">
+                    <strong id="raceResultLaps" class="result-stat-value" data-count-up="0">0</strong>
+                    <span>VUELTAS COMPLETADAS</span>
+                </div>
+                <div class="result-stat">
+                    <strong id="raceResultPositionStat" class="result-stat-value">P2</strong>
+                    <span>POSICIÓN FINAL</span>
+                </div>
+                <div class="result-stat">
+                    <strong id="raceResultPodium" class="result-stat-value">—</strong>
+                    <span id="raceResultPodiumLabel">PODIO</span>
+                </div>
+            </section>
 
+            <footer class="results-actions">
+                <button class="primary" id="retry">VOLVER A CORRER</button>
+                <button class="secondary" id="backToGarage">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                        <path d="M3 10.5 12 4l9 6.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5zM8 21v-7h8v7M7 10h10" />
+                    </svg>
+                    VOLVER AL GARAJE
+                </button>
+            </footer>
+        </section>
     </div>
 
     <div id="toast"></div>

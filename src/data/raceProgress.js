@@ -24,10 +24,10 @@ function progress(racer) {
 
 export function getRaceStandings(player, rivals) {
     return [
-        { isPlayer: true, progress: progress(player) },
+        { isPlayer: true, vehicleId: player.vehicleId, progress: progress(player) },
         ...rivals
             .filter((rival) => !rival.disposed)
-            .map((rival) => ({ isPlayer: false, progress: progress(rival) })),
+            .map((rival) => ({ isPlayer: false, vehicleId: rival.vehicleId, progress: progress(rival) })),
     ].sort((left, right) => right.progress - left.progress);
 }
 

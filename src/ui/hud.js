@@ -1,4 +1,30 @@
 const $ = (id) => document.getElementById(id);
+const counterFrames = new WeakMap();
+
+function animateCounter(element) {
+    const target = Number(element.dataset.countUp);
+    const previousFrame = counterFrames.get(element);
+    if (previousFrame) cancelAnimationFrame(previousFrame);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        element.textContent = String(target);
+        return;
+    }
+
+    const startedAt = performance.now();
+    const duration = 650;
+    const update = (now) => {
+        const progress = Math.min(1, (now - startedAt) / duration);
+        const eased = 1 - (1 - progress) ** 3;
+        element.textContent = String(Math.round(target * eased));
+        if (progress < 1) {
+            counterFrames.set(element, requestAnimationFrame(update));
+        } else {
+            counterFrames.delete(element);
+        }
+    };
+    element.textContent = "0";
+    counterFrames.set(element, requestAnimationFrame(update));
+}
 
 export class Hud {
     constructor() { this.toastTimer = 0; this.lastUiUpdate = 0; }
@@ -10,10 +36,46 @@ export class Hud {
     setValue(id, value) { $(id).value = value; }
     setText(id, text) { $(id).textContent = text; }
     showMenu(visible) { $("menu").style.display = visible ? "grid" : "none"; }
-    showRaceOver(visible) { $("raceOver").style.display = visible ? "grid" : "none"; }
+    showRaceOver(visible) {
+        const screen = $("raceOver");
+        screen.style.display = visible ? "grid" : "none";
+        screen.classList.remove("results-enter");
+        if (!visible) return;
+        void screen.offsetWidth;
+        screen.classList.add("results-enter");
+        for (const counter of screen.querySelectorAll("[data-count-up]")) animateCounter(counter);
+    }
     showRaceControls(visible) { $("raceStatus").hidden = !visible; $("pauseRace").hidden = !visible; }
     setPaused(paused) { $("pauseRace").textContent = paused ? "CONTINUAR" : "PAUSAR"; $("pauseOverlay").hidden = !paused; }
-    setRaceResult(title, message) { this.setText("raceResultTitle", title); this.setText("raceResultMessage", message); }
+    setRaceResult(result) {
+        $("raceOver").dataset.podium = String(result.podium);
+        this.setText("raceResultTitle", result.title);
+        this.setText("raceResultMessage", result.message);
+        this.setText("raceResultPosition", `P${result.position}`);
+        this.setText("raceResultPositionStat", `P${result.position}`);
+        this.setText("raceResultPlace", `${result.position}.º LUGAR`);
+        $("raceResultPilots").dataset.countUp = String(result.pilots);
+        $("raceResultLaps").dataset.countUp = String(result.lapsCompleted);
+        this.setText("raceResultPodium", result.podium ? "SÍ" : "NO");
+        this.setText("raceResultPodiumLabel", result.podium ? "PODIO CONSEGUIDO" : "PODIO NO CONSEGUIDO");
+
+        const list = $("raceStandings");
+        list.replaceChildren(...result.classification.map((racer) => {
+            const row = document.createElement("li");
+            row.className = `classification-row${racer.isPlayer ? " is-player" : ""}`;
+            const place = document.createElement("span");
+            place.className = "classification-place";
+            place.textContent = `P${racer.position}`;
+            const name = document.createElement("span");
+            name.className = "classification-name";
+            name.textContent = racer.name;
+            const tag = document.createElement("span");
+            tag.className = "classification-tag";
+            tag.textContent = racer.isPlayer ? "TÚ" : "";
+            row.append(place, name, tag);
+            return row;
+        }));
+    }
     setGarageInfo(text) { $("garageInfo").textContent = text; }
     setTrackInfo(name, description) { $("trackInfo").textContent = `${name} · ${description}`; }
 

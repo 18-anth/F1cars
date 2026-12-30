@@ -176,8 +176,13 @@ function setWeather(next) { weather = next; quality.setWeather(weather); track.r
 let physics;
 function getStandings(snapshot = currentSnapshot) {
     return getRaceStandings(
-        { lap: snapshot.lap ?? physics.lap, t: snapshot.road?.t ?? 0 },
-        rivals.map((rival) => ({ lap: rival.lap, t: rival.t, disposed: rival.mesh.userData.disposed })),
+        { lap: snapshot.lap ?? physics.lap, t: snapshot.road?.t ?? 0, vehicleId: player.vehicleId },
+        rivals.map((rival) => ({
+            lap: rival.lap,
+            t: rival.t,
+            disposed: rival.mesh.userData.disposed,
+            vehicleId: rival.mesh.vehicleId,
+        })),
     );
 }
 function getRaceHud() {
@@ -201,14 +206,27 @@ function openGarage() {
 function finishRace(snapshot, playerFinished = true) {
     const standings = getStandings(snapshot);
     const position = standings.findIndex((racer) => racer.isPlayer) + 1;
+    const lapsCompleted = Math.max(0, Math.min(TOTAL_LAPS, (snapshot.lap ?? physics.lap) - 1));
+    const podium = position <= 3;
     started = false; paused = false; physics.stop(); input.clear();
     audio.pauseEngine(); audio.pauseMusic();
     hud.setPaused(false); hud.showRaceControls(false); hud.showMenu(false);
     hud.setRaceResult(
-        !playerFinished ? "¡CARRERA PERDIDA!" : position === 1 ? "¡VICTORIA!" : "CARRERA TERMINADA",
-        playerFinished
-            ? `Terminaste ${position}.º de ${standings.length} después de ${TOTAL_LAPS} vueltas.`
-            : "Todos los rivales completaron las 3 vueltas antes que tú.",
+        {
+            title: playerFinished ? "¡BUEN TRABAJO!" : "¡A SEGUIR!",
+            message: playerFinished
+                ? `Terminaste ${position}.º de ${standings.length} después de ${lapsCompleted} vueltas.`
+                : "Todos los rivales completaron la carrera antes que tú.",
+            position,
+            pilots: standings.length,
+            lapsCompleted,
+            podium,
+            classification: standings.map((racer, index) => ({
+                position: index + 1,
+                name: getVehicleDefinition(racer.vehicleId).name,
+                isPlayer: racer.isPlayer,
+            })),
+        },
     );
     hud.showRaceOver(true);
 }
