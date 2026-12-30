@@ -23,7 +23,10 @@ const applicationResources = new ResourceScope();
 const assetBaseUrl = new URL(import.meta.env.BASE_URL, document.baseURI);
 const fallbackVehicleModelPath = "models/ferrari.glb";
 const dracoDecoderPath = new URL("draco/", assetBaseUrl).href;
-const vehicleAssetCache = new VehicleAssetCache({ decoderPath: dracoDecoderPath });
+const vehicleAssetCache = new VehicleAssetCache({
+    decoderPath: dracoDecoderPath,
+    diagnostics: import.meta.env?.DEV === true,
+});
 async function acquireVehicleAsset(definition) {
     const modelPath = definition.modelPath || fallbackVehicleModelPath;
     const modelUrl = new URL(modelPath, assetBaseUrl).href;
@@ -42,9 +45,11 @@ async function acquireVehicleAsset(definition) {
         throw error;
     }
 }
-const vehicleAssetPromises = new Map();
+const vehiclePreloads = new Map();
 for (const definition of getVehicleDefinitions()) {
-    vehicleAssetPromises.set(definition.id, acquireVehicleAsset(definition));
+    const modelPath = definition.modelPath || fallbackVehicleModelPath;
+    const modelUrl = new URL(modelPath, assetBaseUrl).href;
+    vehiclePreloads.set(definition.id, vehicleAssetCache.preload(modelPath, modelUrl));
 }
 for (const circuit of TRACKS) {
     $("trackSelect").add(new Option(`${circuit.name} · ${circuit.label}`, circuit.id));
@@ -73,13 +78,18 @@ const player = createPlayerVehicle({ THREE, world: vehicleLayer, vehicleId: "spo
 let playerAssetHandle = null;
 const playerModelRequests = createVehicleModelRequestController({
     getVehicleId: () => player.vehicleId,
-    applyModel: (model, modelConfig, handle) => {
+    applyModel: (model, modelConfig, handle, vehicleId) => {
         const previousHandle = playerAssetHandle;
-        player.setModel(model, modelConfig);
+        player.setTypeAndModel(vehicleId, model, modelConfig);
         playerAssetHandle = handle;
         previousHandle?.release();
     },
     isAlive: () => !appDisposed,
+    onApplied: (vehicleId) => {
+        $("carSelect").value = vehicleId;
+        hud.setGarageInfo(getVehicleDefinition(vehicleId).description);
+        syncVehicleCustomizationControls();
+    },
     onError: (error, vehicleId) => {
         console.error(`Failed to apply the visual model for "${vehicleId}".`, error);
         hud.showToast(`No se pudo cargar el modelo de ${getVehicleDefinition(vehicleId).name}.`);
@@ -96,27 +106,24 @@ const rivals = rivalColors.map((color, i) => {
         t: slot.t, lap: 0, finished: false, topSpeed: 42 + i * 3, offset: slot.offset,
     };
 });
-Promise.allSettled(vehicleAssetPromises.values()).then((results) => {
+const vehiclePreloadResults = [...vehiclePreloads.values()].map((preload) => preload.ready);
+Promise.allSettled(vehiclePreloadResults).then(async (results) => {
     if (appDisposed) {
-        for (const result of results) {
-            if (result.status === "fulfilled") result.value.handle.release();
-        }
+        for (const preload of vehiclePreloads.values()) preload.release();
         return;
     }
     const rejected = results.find((result) => result.status === "rejected");
     if (rejected) {
-        for (const result of results) {
-            if (result.status === "fulfilled") result.value.handle.release();
-        }
+        for (const preload of vehiclePreloads.values()) preload.release();
         throw rejected.reason;
     }
-    const loadedAssets = results.map((result) => result.value);
-    const loadedById = new Map(
-        [...vehicleAssetPromises.keys()].map((id, index) => [id, loadedAssets[index]]),
-    );
+    const loadedById = new Map();
+    for (const [id, definition] of getVehicleDefinitions().map((definition) => [definition.id, definition])) {
+        loadedById.set(id, await acquireVehicleAsset(definition));
+    }
     const playerLoad = loadedById.get(player.vehicleId);
     playerAssetHandle = playerLoad.handle;
-    player.setModel(playerLoad.handle.asset.model, playerLoad.modelConfig);
+    player.setTypeAndModel(player.vehicleId, playerLoad.handle.asset.model, playerLoad.modelConfig);
     const activeHandles = new Set([playerLoad.handle]);
     for (const rival of rivals) {
         const loaded = loadedById.get(rival.mesh.vehicleId);
@@ -127,6 +134,7 @@ Promise.allSettled(vehicleAssetPromises.values()).then((results) => {
     for (const loaded of loadedById.values()) {
         if (!activeHandles.has(loaded.handle)) loaded.handle.release();
     }
+    for (const preload of vehiclePreloads.values()) preload.release();
     $("assetLoading").hidden = true;
 }).catch((error) => {
     $("assetLoading").textContent = `No se pudo preparar el modelo local de respaldo. ${error.message}`;
@@ -377,9 +385,7 @@ hud.bind("resetCustomization", "click", () => {
 });
 hud.bind("carSelect", "change", (event) => {
     const vehicleId = event.target.value;
-    player.setType(vehicleId);
-    hud.setGarageInfo(getVehicleDefinition(vehicleId).description);
-    syncVehicleCustomizationControls();
+    if (vehicleId === player.vehicleId) return;
     playerModelRequests.request(vehicleId, acquireVehicleAsset(getVehicleDefinition(vehicleId)));
 });
 hud.bind("prevCar", "click", () => { $("carSelect").value = getNextVehicleId($("carSelect").value, -1); $("carSelect").dispatchEvent(new Event("change")); });

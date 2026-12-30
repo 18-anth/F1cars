@@ -2,6 +2,7 @@ export function createVehicleModelRequestController({
     getVehicleId,
     applyModel,
     isAlive = () => true,
+    onApplied = () => {},
     onError = () => {},
 }) {
     let generation = 0;
@@ -26,7 +27,8 @@ export function createVehicleModelRequestController({
                 return false;
             }
             try {
-                applyModel(loaded.asset.model, loaded.modelConfig, loaded);
+                applyModel(loaded.asset.model, loaded.modelConfig, loaded, vehicleId);
+                onApplied(vehicleId);
             } catch (error) {
                 loaded.release();
                 throw error;

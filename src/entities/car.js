@@ -64,41 +64,41 @@ function trackVehicleResource(parent, resource) {
 export function brakeGlow(T, parent, forwardSign, strength) {
     if (!parent.userData.stopGlows) {
         if (!brakeHalo) {
-            const c=document.createElement("canvas"); c.width=c.height=32;
-            const ctx=c.getContext("2d"), g=ctx.createRadialGradient(16,16,0,16,16,16);
-            g.addColorStop(0,"#ffb58e"); g.addColorStop(.22,"rgba(255,44,20,.55)"); g.addColorStop(1,"rgba(255,12,0,0)");
-            ctx.fillStyle=g; ctx.fillRect(0,0,32,32); brakeHalo=new T.CanvasTexture(c);
+            const c = document.createElement("canvas"); c.width = c.height = 32;
+            const ctx = c.getContext("2d"), g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            g.addColorStop(0, "#ffb58e"); g.addColorStop(.22, "rgba(255,44,20,.55)"); g.addColorStop(1, "rgba(255,12,0,0)");
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32); brakeHalo = new T.CanvasTexture(c);
             trackSharedTexture(brakeHalo);
         }
-        const material=new T.SpriteMaterial({map:brakeHalo,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
-        parent.userData.stopGlows=[-1,1].map(side=>{
-            const glow=new T.Sprite(material);
-            glow.position.set(side*.72,.78,-forwardSign*2.26);
-            glow.scale.set(.62,.31,1); parent.add(glow); return glow;
+        const material = new T.SpriteMaterial({ map: brakeHalo, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+        parent.userData.stopGlows = [-1, 1].map(side => {
+            const glow = new T.Sprite(material);
+            glow.position.set(side * .72, .78, -forwardSign * 2.26);
+            glow.scale.set(.62, .31, 1); parent.add(glow); return glow;
         });
         trackVehicleResource(parent, material);
     }
-    for (const glow of parent.userData.stopGlows) glow.visible=strength;
+    for (const glow of parent.userData.stopGlows) glow.visible = strength;
 }
 export function installRoadLighting(T, root, forwardSign) {
-    const beams=new T.Group();
-    for(const side of [-1,1]) {
-        const lamp=new T.SpotLight(0xfff2d5,135,68,0.29,0.62,1.25);
-        lamp.position.set(side*.71,.76,forwardSign*1.99);
-        lamp.target.position.set(side*2,.04,forwardSign*17);
-        beams.add(lamp,lamp.target);
+    const beams = new T.Group();
+    for (const side of [-1, 1]) {
+        const lamp = new T.SpotLight(0xfff2d5, 135, 68, 0.29, 0.62, 1.25);
+        lamp.position.set(side * .71, .76, forwardSign * 1.99);
+        lamp.target.position.set(side * 2, .04, forwardSign * 17);
+        beams.add(lamp, lamp.target);
     }
-    root.add(beams); beams.visible=false;
+    root.add(beams); beams.visible = false;
     root.userData.roadBeams = beams;
-    if(!shadowTexture) {
-        const canvas=document.createElement("canvas"); canvas.width=canvas.height=64;
-        const ctx=canvas.getContext("2d"), shade=ctx.createRadialGradient(32,32,8,32,32,32);
-        shade.addColorStop(0,"rgba(0,0,0,.85)"); shade.addColorStop(.7,"rgba(0,0,0,.47)"); shade.addColorStop(1,"transparent");
-        ctx.fillStyle=shade; ctx.fillRect(0,0,64,64); shadowTexture=new T.CanvasTexture(canvas);
+    if (!shadowTexture) {
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = 64;
+        const ctx = canvas.getContext("2d"), shade = ctx.createRadialGradient(32, 32, 8, 32, 32, 32);
+        shade.addColorStop(0, "rgba(0,0,0,.85)"); shade.addColorStop(.7, "rgba(0,0,0,.47)"); shade.addColorStop(1, "transparent");
+        ctx.fillStyle = shade; ctx.fillRect(0, 0, 64, 64); shadowTexture = new T.CanvasTexture(canvas);
         trackSharedTexture(shadowTexture);
     }
-    const shadow=new T.Mesh(new T.PlaneGeometry(3.3,5.8),new T.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
-    shadow.rotation.x=-Math.PI/2; shadow.position.y=.032; root.add(shadow);
+    const shadow = new T.Mesh(new T.PlaneGeometry(3.3, 5.8), new T.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .032; root.add(shadow);
     trackVehicleResource(root, beams);
     trackVehicleResource(root, shadow);
     return beams;
@@ -129,17 +129,17 @@ export function createPlayerCar({
         if (destroyed) throw new Error("This vehicle has been disposed.");
     }
 
-    function applyCustomization() {
-        vinylResources = applyVehicleCustomization({
+    function applyCustomization(targetVisual, targetMaterials, targetVisualResources, targetVinylResources, targetVariants, targetUvScale) {
+        return applyVehicleCustomization({
             THREE,
-            root: visual,
-            materials,
+            root: targetVisual,
+            materials: targetMaterials,
             customization,
             quality,
-            resourceScope: visualResources,
-            variants: materialVariants,
-            vinylScope: vinylResources,
-            uvScale: vinylUvScale,
+            resourceScope: targetVisualResources,
+            variants: targetVariants,
+            vinylScope: targetVinylResources,
+            uvScale: targetUvScale,
         });
     }
 
@@ -187,109 +187,153 @@ export function createPlayerCar({
         lifetimeResources.track(cockpit);
     }
 
-    function build() {
+    function prepareVisual(nextType, nextModel, nextModelConfig) {
         assertAlive();
+        const targetVisual = new THREE.Group();
+        const targetVisualResources = new ResourceScope();
+        const targetVinylResources = new ResourceScope();
+        const targetVariants = new Map();
+        const targetWheels = [];
+        const targetFrontWheels = [];
+        const targetBrakeLights = [];
+        let targetBodyMesh = null;
+        let targetVinylUvScale = [1, 1];
+
+        try {
+            const targetMaterials = createVehicleMaterials(THREE, {
+                type: getVehicleDefinition(nextType).materialProfile || nextType,
+                color: getVehicleSpec(nextType).color,
+                quality,
+                trackTexture: trackSharedTexture,
+                trackMaterial: trackSharedResource,
+            });
+            targetVisualResources.track(targetMaterials.details);
+            if (nextModel) {
+                const adapted = addVehicleModel(
+                    THREE, nextModel, targetVisual, targetMaterials, quality, targetBrakeLights, true, nextModelConfig,
+                );
+                targetBodyMesh = adapted.body;
+                targetWheels.push(...adapted.wheels);
+                targetFrontWheels.push(...adapted.frontWheels);
+            } else {
+                const roadCar = buildRoadCar(THREE, targetVisual, nextType, targetMaterials, targetBrakeLights);
+                targetVinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
+                if (!roadCar) {
+                    const bodyShape = new THREE.Shape();
+                    bodyShape.moveTo(-0.77, -2.28); bodyShape.lineTo(0.77, -2.28); bodyShape.lineTo(1.02, -1.82); bodyShape.lineTo(1.12, -1.05); bodyShape.lineTo(1.08, 1.45); bodyShape.lineTo(0.82, 2.18); bodyShape.lineTo(-0.82, 2.18); bodyShape.lineTo(-1.08, 1.45); bodyShape.lineTo(-1.12, -1.05); bodyShape.lineTo(-1.02, -1.82); bodyShape.closePath();
+                    const bodyGeometry = new THREE.ExtrudeGeometry(bodyShape, { depth: 0.62, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 3, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
+                    bodyGeometry.translate(0, 0, -0.31);
+                    bodyGeometry.rotateX(-Math.PI / 2);
+                    const body = new THREE.Mesh(bodyGeometry, targetMaterials.paint);
+                    body.position.y = 0.55;
+                    body.castShadow = true;
+                    body.receiveShadow = true;
+                    targetVisual.add(body);
+                    targetBodyMesh = body;
+                    const cabinShape = new THREE.Shape();
+                    cabinShape.moveTo(-0.64, -0.67); cabinShape.lineTo(0.64, -0.67); cabinShape.lineTo(0.72, -0.32); cabinShape.lineTo(0.65, 0.68); cabinShape.lineTo(0.48, 1.05); cabinShape.lineTo(-0.48, 1.05); cabinShape.lineTo(-0.65, 0.68); cabinShape.lineTo(-0.72, -0.32); cabinShape.closePath();
+                    const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, { depth: 0.72, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+                    cabinGeometry.translate(0, 0, -0.36);
+                    cabinGeometry.rotateX(-Math.PI / 2);
+                    const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshPhysicalMaterial({
+                        color: 0x1a3a4b,
+                        metalness: 0.05,
+                        roughness: quality === "low" ? 0.24 : 0.16,
+                        clearcoat: 1,
+                        clearcoatRoughness: 0.08,
+                        transparent: true,
+                        opacity: 0.66,
+                        depthWrite: false,
+                    }));
+                    cabin.position.y = 1.02;
+                    cabin.castShadow = true;
+                    targetVisual.add(cabin);
+                    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), targetMaterials.paint);
+                    hood.position.set(0, 1.2, -1.33);
+                    targetVisual.add(hood);
+                    const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 }));
+                    bumper.position.set(0, 0.43, -2.26);
+                    targetVisual.add(bumper);
+                }
+                for (const x of [-1, 1]) for (const z of [-1.46, 1.46]) {
+                    const wheel = new THREE.Group();
+                    wheel.position.set(x * 1.17, 0.46, z);
+                    targetVisual.add(wheel);
+                    if (roadCar) wheel.position.x = x * (nextType === "corolla" ? 0.86 : 0.94);
+                    alloyWheel(THREE, wheel, x, 0.29, 0.21, targetMaterials.alloy);
+                    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.34, quality === "low" ? 14 : 24), targetMaterials.rubber);
+                    tire.rotation.z = Math.PI / 2;
+                    tire.castShadow = true;
+                    wheel.add(tire);
+                    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), targetMaterials.alloy);
+                    hub.rotation.z = Math.PI / 2;
+                    wheel.add(hub);
+                    targetWheels.push(wheel);
+                    if (z < 0) targetFrontWheels.push(wheel);
+                }
+                if (!roadCar) {
+                    for (const x of [-0.72, 0.72]) {
+                        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.045), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xffd890, emissiveIntensity: 1.5 }));
+                        lamp.position.set(x, 0.84, -2.22);
+                        targetVisual.add(lamp);
+                        const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
+                        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial);
+                        tail.position.set(x, 0.78, 2.2);
+                        targetVisual.add(tail);
+                        targetBrakeLights.push(tailMaterial);
+                    }
+                    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), targetMaterials.carbon);
+                    spoiler.position.set(0, 1.3, 1.98);
+                    spoiler.castShadow = true;
+                    targetVisual.add(spoiler);
+                }
+            }
+            const targetVinylScope = applyCustomization(
+                targetVisual, targetMaterials, targetVisualResources, targetVinylResources,
+                targetVariants, targetVinylUvScale,
+            );
+            targetVisualResources.track(targetVisual);
+            return {
+                targetVisual,
+                targetVisualResources,
+                targetVinylResources: targetVinylScope,
+                targetVariants,
+                targetWheels,
+                targetFrontWheels,
+                targetBrakeLights,
+                targetBodyMesh,
+                targetMaterials,
+                targetVinylUvScale,
+            };
+        } catch (error) {
+            targetVinylResources.dispose();
+            targetVisualResources.dispose();
+            throw error;
+        }
+    }
+
+    function build(nextType = type, nextModel = vehicleModel, nextModelConfig = vehicleModelConfig) {
+        const prepared = prepareVisual(nextType, nextModel, nextModelConfig);
         visualResources.dispose();
         vinylResources.dispose();
         while (visual.children.length) visual.remove(visual.children[0]);
-        visualResources = new ResourceScope();
-        vinylResources = new ResourceScope();
-        materialVariants = new Map();
-        wheels.length = 0; frontWheels.length = 0; brakeLights.length = 0;
-        bodyMesh = null;
-        materials = createVehicleMaterials(THREE, {
-            type: getVehicleDefinition(type).materialProfile || type, color: spec().color, quality,
-            trackTexture: trackSharedTexture,
-            trackMaterial: trackSharedResource,
-        });
-        bodyMaterial = materials.paint;
-        visualResources.track(materials.details);
-        if (vehicleModel) {
-            const adapted = addVehicleModel(
-                THREE, vehicleModel, visual, materials, quality, brakeLights, true, vehicleModelConfig,
-            );
-            bodyMesh = adapted.body;
-            wheels.push(...adapted.wheels);
-            frontWheels.push(...adapted.frontWheels);
-            vinylUvScale = [1, 1];
-        } else {
-            const roadCar = buildRoadCar(THREE, visual, type, materials, brakeLights);
-            vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
-            if (!roadCar) {
-                const bodyShape = new THREE.Shape();
-                bodyShape.moveTo(-0.77, -2.28); bodyShape.lineTo(0.77, -2.28); bodyShape.lineTo(1.02, -1.82); bodyShape.lineTo(1.12, -1.05); bodyShape.lineTo(1.08, 1.45); bodyShape.lineTo(0.82, 2.18); bodyShape.lineTo(-0.82, 2.18); bodyShape.lineTo(-1.08, 1.45); bodyShape.lineTo(-1.12, -1.05); bodyShape.lineTo(-1.02, -1.82); bodyShape.closePath();
-                const bodyGeometry = new THREE.ExtrudeGeometry(bodyShape, { depth: 0.62, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 3, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
-                bodyGeometry.translate(0, 0, -0.31);
-                bodyGeometry.rotateX(-Math.PI / 2);
-                const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-                body.position.y = 0.55;
-                body.castShadow = true;
-                body.receiveShadow = true;
-                visual.add(body);
-                bodyMesh = body;
-                const cabinShape = new THREE.Shape();
-                cabinShape.moveTo(-0.64, -0.67); cabinShape.lineTo(0.64, -0.67); cabinShape.lineTo(0.72, -0.32); cabinShape.lineTo(0.65, 0.68); cabinShape.lineTo(0.48, 1.05); cabinShape.lineTo(-0.48, 1.05); cabinShape.lineTo(-0.65, 0.68); cabinShape.lineTo(-0.72, -0.32); cabinShape.closePath();
-                const cabinGeometry = new THREE.ExtrudeGeometry(cabinShape, { depth: 0.72, bevelEnabled: true, bevelSegments: quality === "low" ? 1 : 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
-                cabinGeometry.translate(0, 0, -0.36);
-                cabinGeometry.rotateX(-Math.PI / 2);
-                const cabin = new THREE.Mesh(cabinGeometry, new THREE.MeshPhysicalMaterial({
-                    color: 0x1a3a4b,
-                    metalness: 0.05,
-                    roughness: quality === "low" ? 0.24 : 0.16,
-                    clearcoat: 1,
-                    clearcoatRoughness: 0.08,
-                    transparent: true,
-                    opacity: 0.66,
-                    depthWrite: false,
-                }));
-                cabin.position.y = 1.02;
-                cabin.castShadow = true;
-                visual.add(cabin);
-                const hood = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.035, 0.74), bodyMaterial);
-                hood.position.set(0, 1.2, -1.33);
-                visual.add(hood);
-                const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x171c22, metalness: 0.52, roughness: 0.3 }));
-                bumper.position.set(0, 0.43, -2.26);
-                visual.add(bumper);
-            }
-            for (const x of [-1, 1]) for (const z of [-1.46, 1.46]) {
-                const wheel = new THREE.Group();
-                wheel.position.set(x * 1.17, 0.46, z);
-                visual.add(wheel);
-                if (roadCar) wheel.position.x = x * (type === "corolla" ? 0.86 : 0.94);
-                alloyWheel(THREE, wheel, x, 0.29, 0.21, materials.alloy);
-                const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.34, quality === "low" ? 14 : 24), materials.rubber);
-                tire.rotation.z = Math.PI / 2;
-                tire.castShadow = true;
-                wheel.add(tire);
-                const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.39, quality === "low" ? 10 : 18), materials.alloy);
-                hub.rotation.z = Math.PI / 2;
-                wheel.add(hub);
-                wheels.push(wheel);
-                if (z < 0) frontWheels.push(wheel);
-            }
-            if (!roadCar) {
-                for (const x of [-0.72, 0.72]) {
-                    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.045), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xffd890, emissiveIntensity: 1.5 }));
-                    lamp.position.set(x, 0.84, -2.22);
-                    visual.add(lamp);
-                    const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xe22e25, emissive: 0x5a0805, emissiveIntensity: 0.8 });
-                    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.04), tailMaterial);
-                    tail.position.set(x, 0.78, 2.2);
-                    visual.add(tail);
-                    brakeLights.push(tailMaterial);
-                }
-                const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.25), materials.carbon);
-                spoiler.position.set(0, 1.3, 1.98);
-                spoiler.castShadow = true;
-                visual.add(spoiler);
-            }
-        }
-        applyCustomization();
-        visualResources.track(visual);
+        for (const child of [...prepared.targetVisual.children]) visual.add(child);
+        visualResources = prepared.targetVisualResources;
+        vinylResources = prepared.targetVinylResources;
+        materialVariants = prepared.targetVariants;
+        wheels.splice(0, wheels.length, ...prepared.targetWheels);
+        frontWheels.splice(0, frontWheels.length, ...prepared.targetFrontWheels);
+        brakeLights.splice(0, brakeLights.length, ...prepared.targetBrakeLights);
+        bodyMesh = prepared.targetBodyMesh;
+        materials = prepared.targetMaterials;
+        bodyMaterial = prepared.targetMaterials.paint;
+        vinylUvScale = prepared.targetVinylUvScale;
+        type = nextType;
+        vehicleModel = nextModel;
+        vehicleModelConfig = nextModelConfig;
     }
     buildCockpit();
-    build();
+    build(type, vehicleModel, vehicleModelConfig);
     return {
         root, visual, cockpit, wheels, frontWheels, brakeLights,
         get customization() {
@@ -300,20 +344,35 @@ export function createPlayerCar({
             assertAlive();
             customization = mergeVehicleCustomization(customization, patch);
             if (patch.primaryColor !== undefined) hasCustomPrimaryColor = true;
-            applyCustomization();
+            vinylResources = applyCustomization(
+                visual, materials, visualResources, vinylResources, materialVariants, vinylUvScale,
+            );
         },
         resetCustomization() {
             assertAlive();
             customization = createDefaultVehicleCustomization(getVehicleSpec(type).color);
             hasCustomPrimaryColor = false;
-            applyCustomization();
+            vinylResources = applyCustomization(
+                visual, materials, visualResources, vinylResources, materialVariants, vinylUvScale,
+            );
         },
         setModel(template, modelConfig = null) {
             assertAlive();
             if (vehicleModel === template && vehicleModelConfig === modelConfig) return;
-            vehicleModel = template;
-            vehicleModelConfig = modelConfig;
-            build();
+            build(type, template, modelConfig);
+        },
+        setTypeAndModel(next, template, modelConfig = null) {
+            assertAlive();
+            getVehicleDefinition(next);
+            if (type === next && vehicleModel === template && vehicleModelConfig === modelConfig) return;
+            const previousCustomization = customization;
+            if (!hasCustomPrimaryColor) customization.primaryColor = getVehicleSpec(next).color;
+            try {
+                build(next, template, modelConfig);
+            } catch (error) {
+                customization = previousCustomization;
+                throw error;
+            }
         },
         showDamage(strong, contact) {
             assertAlive();
@@ -321,12 +380,12 @@ export function createPlayerCar({
             if (!body || !strong || body.userData.dented) return;
             const geometry = body.geometry, points = geometry.attributes.position;
             const local = body.worldToLocal(contact.clone());
-            const center = new THREE.Vector3(THREE.MathUtils.clamp(local.x,-1,1), 0, THREE.MathUtils.clamp(local.z,-2,2));
+            const center = new THREE.Vector3(THREE.MathUtils.clamp(local.x, -1, 1), 0, THREE.MathUtils.clamp(local.z, -2, 2));
             body.userData.original = points.array.slice();
             for (let i = 0; i < points.count; i++) {
                 const x = points.getX(i), z = points.getZ(i);
-                const weight = Math.max(0, 1 - Math.hypot(x-center.x,z-center.z)/1.65);
-                points.setXYZ(i,x*(1-0.32*weight),points.getY(i)+0.16*weight,z*(1-0.24*weight));
+                const weight = Math.max(0, 1 - Math.hypot(x - center.x, z - center.z) / 1.65);
+                points.setXYZ(i, x * (1 - 0.32 * weight), points.getY(i) + 0.16 * weight, z * (1 - 0.24 * weight));
             }
             points.needsUpdate = true;
             geometry.computeVertexNormals();
@@ -348,9 +407,14 @@ export function createPlayerCar({
             assertAlive();
             if (type === next) return;
             getVehicleDefinition(next);
-            type = next;
+            const previousCustomization = customization;
             if (!hasCustomPrimaryColor) customization.primaryColor = getVehicleSpec(next).color;
-            build();
+            try {
+                build(next, vehicleModel, vehicleModelConfig);
+            } catch (error) {
+                customization = previousCustomization;
+                throw error;
+            }
         },
         setQuality(next) { assertAlive(); if (quality === next) return; quality = next; build(); },
         updateVisual(dt, { steer = 0, speed = 0, braking = false, acceleration = 0, elapsed = 0 }) {
@@ -358,9 +422,9 @@ export function createPlayerCar({
             cockpit.userData.steeringWheel.rotation.z = THREE.MathUtils.damp(cockpit.userData.steeringWheel.rotation.z, -steer * 0.55, 8, dt);
             for (const wheel of wheels) wheel.rotation.x -= speed * dt / 0.43;
             for (const wheel of frontWheels) wheel.rotation.y = steer * 0.24;
-            const stopping=braking || acceleration < -0.6;
+            const stopping = braking || acceleration < -0.6;
             for (const material of brakeLights) material.emissiveIntensity = stopping ? 6 : 0.5;
-            brakeGlow(THREE,root,1,stopping && visual.visible);
+            brakeGlow(THREE, root, 1, stopping && visual.visible);
         },
         dispose() {
             if (destroyed) return;
@@ -390,7 +454,7 @@ export function createRivalCar({
     getVehicleDefinition(type);
     const group = new THREE.Group();
     group.userData.wheels = [];
-    group.userData.brakes=[];
+    group.userData.brakes = [];
     group.userData.disposed = false;
     const visual = new THREE.Group();
     group.add(visual);
@@ -445,12 +509,12 @@ export function createRivalCar({
         } else {
             const roadCar = buildRoadCar(THREE, visual, type, materials, group.userData.brakes);
             vinylUvScale = roadCar ? [0.25, 0.25] : [1, 1];
-            for (const side of [-1,1]) for (const axle of [-1.46,1.46]) {
-                const geometry = new THREE.CylinderGeometry(.43,.43,.33,quality === "low" ? 14 : 24);
-                geometry.rotateZ(Math.PI/2);
-                const wheel = new THREE.Mesh(geometry,materials.rubber);
-                wheel.position.set(side*(type === "corolla" ? .86 : .94),.44,axle);
-                alloyWheel(THREE,wheel,side,.28,.17,materials.alloy);
+            for (const side of [-1, 1]) for (const axle of [-1.46, 1.46]) {
+                const geometry = new THREE.CylinderGeometry(.43, .43, .33, quality === "low" ? 14 : 24);
+                geometry.rotateZ(Math.PI / 2);
+                const wheel = new THREE.Mesh(geometry, materials.rubber);
+                wheel.position.set(side * (type === "corolla" ? .86 : .94), .44, axle);
+                alloyWheel(THREE, wheel, side, .28, .17, materials.alloy);
                 visual.add(wheel); group.userData.wheels.push(wheel);
             }
         }
